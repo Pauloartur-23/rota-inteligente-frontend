@@ -1,0 +1,191 @@
+@import 'tailwindcss';
+
+/* Tema seguindo a Uber (ver DESIGN.md): preto e branco, cinzas neutros, pílulas e raio de 8 px.
+   A cor fica para o status dos caminhões. O mapa (OpenFreeMap claro) não muda. */
+@theme {
+  --color-fundo: #ffffff;
+  --color-fundo-2: #f6f6f6;
+  --color-fundo-3: #eeeeee;
+  --color-borda: #e2e2e2;
+  --color-tinta: #000000;
+  --color-tinta-2: #545454;
+  --color-tinta-3: #757575;
+  --color-perigo: #e11900;
+  --color-perigo-fundo: #ffefed;
+  --color-sucesso: #05944f;
+  --color-sucesso-fundo: #e6f2ed;
+
+  --font-sans: system-ui, 'Helvetica Neue', Helvetica, Arial, sans-serif; /* a Uber Move é proprietária: mesma cadeia de reserva do uber.com */
+  --font-mono: 'Cascadia Mono', 'SF Mono', ui-monospace, Consolas, 'Liberation Mono', monospace;
+
+  --shadow-flutuante: 0 4px 16px rgb(0 0 0 / 0.16);
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-fundo);
+  color: var(--color-tinta);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-tinta);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+@layer components {
+  /* Pílula (navegação e chips da Uber) */
+  .pilula {
+    @apply inline-flex h-9 items-center gap-1.5 rounded-full bg-fundo-3 px-3.5 text-[14px] font-medium whitespace-nowrap text-tinta transition-colors hover:bg-borda disabled:pointer-events-none disabled:opacity-40;
+  }
+  .pilula[aria-pressed='true'] {
+    @apply bg-tinta text-white hover:bg-tinta;
+  }
+  /* Pílulas sobre a barra preta */
+  .pilula-escura {
+    @apply inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-medium whitespace-nowrap text-white transition-colors hover:bg-[#282828] disabled:pointer-events-none disabled:opacity-40;
+  }
+  .pilula-escura[aria-pressed='true'] {
+    @apply bg-white text-tinta hover:bg-white;
+  }
+  /* Botões retangulares de 8 px (ação principal e secundária) */
+  .botao {
+    @apply inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-tinta px-4 text-[14px] font-medium text-white transition-opacity hover:opacity-85 disabled:pointer-events-none disabled:opacity-40;
+  }
+  .botao-2 {
+    @apply inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-fundo-3 px-4 text-[14px] font-medium text-tinta transition-colors hover:bg-borda disabled:pointer-events-none disabled:opacity-40;
+  }
+  .campo {
+    @apply h-10 w-full rounded-lg border-0 bg-fundo-2 px-3 text-[14px] text-tinta placeholder:text-tinta-3 focus:outline-2 focus:outline-tinta;
+  }
+  .cartao-flutuante {
+    @apply rounded-xl bg-fundo shadow-flutuante;
+  }
+  /* Chips sobre o mapa: pílula branca com sombra; ligada fica preta */
+  .chip-mapa {
+    /* o hover é a mola do GSAP (v-mola); aqui só a troca de cor ao ligar/desligar */
+    @apply inline-flex h-9 items-center gap-1.5 rounded-full bg-fundo px-3.5 text-[14px] font-medium whitespace-nowrap text-tinta shadow-flutuante transition-colors duration-300 will-change-transform disabled:cursor-not-allowed disabled:text-tinta-3;
+  }
+  .chip-mapa[aria-pressed='true'] {
+    @apply bg-tinta text-white;
+  }
+  .rotulo {
+    @apply text-[12px] font-medium text-tinta-3;
+  }
+}
+
+/* ---------- Marcadores do mapa (DOM criado pelo MapLibre, fora dos templates Vue) ---------- */
+
+.mk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 4px;
+  border-radius: 999px;
+  font: 500 12px/1.2 var(--font-sans);
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+  pointer-events: none;
+}
+
+.mk-terminal {
+  background: #000;
+  color: #fff;
+  padding-left: 8px;
+}
+.mk-terminal .mk-ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #05944f;
+}
+.mk-terminal.pausado {
+  background: #e11900;
+}
+.mk-terminal.pausado .mk-ponto {
+  background: #fff;
+}
+
+.mk-patio,
+.mk-empresa {
+  background: #fff;
+  color: #000;
+}
+.mk-letra {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #000;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.mk-patio .mk-letra {
+  background: #ffc043;
+  color: #000;
+}
+.mk-sub {
+  color: #757575;
+}
+
+.mk-rodovia {
+  padding: 3px 8px;
+  background: #fff;
+  color: #000;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+/* Empresa: âncora de tamanho zero no ponto; o rótulo fica 10 px ao lado (o MapLibre posiciona a âncora) */
+.mk-ancora > .mk {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  transform: translateY(-50%);
+}
+.mk-ancora.esq > .mk {
+  left: auto;
+  right: 10px;
+  flex-direction: row-reverse;
+  padding: 4px 4px 4px 9px;
+}
+
+/* Na visão regional pátio e terminal ficam a 4 km: só o terminal aparece; de longe, só a letra da empresa */
+.zoom-regional .mk-patio,
+.zoom-regional .mk-rodovia {
+  display: none;
+}
+.zoom-longe .mk-texto {
+  display: none;
+}
+.zoom-longe .mk-ancora > .mk {
+  padding: 4px;
+}
+
+/* Controles do MapLibre no estilo dos cartões */
+.maplibregl-ctrl-group {
+  border-radius: 12px !important;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16) !important;
+}

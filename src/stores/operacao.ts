@@ -1,0 +1,56 @@
+import { defineStore } from 'pinia'
+import { io, type Socket } from 'socket.io-client'
+import { ref, shallowRef } from 'vue'
+import { type AtualizacaoEstado, api, type EstadoMapa } from '../api'
+
+/** Estado da operação vindo do backend: carga inicial por HTTP, depois tudo em tempo real pelo Socket.IO. */
+export const useOperacao = defineStore('operacao', () => {
+  // shallowRef: as polylines têm milhares de pontos; o estado é trocado inteiro, nunca mutado por dentro
+  const estado = shallowRef<EstadoMapa | null>(null)
+  const erro = ref<string | null>(null)
+
+  let socket: Socket | null = null
+  let carregando: Promise<void> | null = null
+
+  function carregar() {
+    carregando ??= api
+      .get<EstadoMapa>('/mapa/estado')
+      .then((e) => {
+        estado.value = e
+        erro.value = null
+      })
+      .catch((e: Error) => {
+        erro.value = e.message
+      })
+      .finally(() => {
+        carregando = null
+      })
+    return carregando
+  }
+
+  function aplicar(u: AtualizacaoEstado) {
+    const e = estado.value
+    if (!e) return
+    if (u.rotasMudaram) {
+      void carregar() // janelas e rotas recalculadas (ou dia recomeçado): busca o estado completo
+      return
+    }
+    const cams = new Map(u.caminhoes.map((c) => [c.id, c]))
+    const terms = new Map(u.terminais.map((t) => [t.id, t]))
+    estado.value = {
+      ...e,
+      caminhoes: e.caminhoes.map((c) => ({ ...c, ...cams.get(c.id) })),
+      terminais: e.terminais.map((t) => ({ ...t, ...terms.get(t.id) })),
+    }
+  }
+
+  function conectar() {
+    if (socket) return
+    void carregar()
+    socket = io()
+    socket.on('connect', () => void carregar())
+    socket.on('state:update', aplicar)
+  }
+
+  return { estado, erro, carregar, conectar }
+})

@@ -1,17 +1,20 @@
-# Rota Inteligente – Porto de São Francisco do Sul
+# Rota Inteligente – Frontend
 
-Protótipo do Hackathon de São Francisco do Sul (SC): fila online por cotas para caminhões do porto.
+Interface do protótipo do Hackathon de São Francisco do Sul (SC): fila online por cotas para os caminhões do porto.
 *"O caminhão não espera na estrada. Espera onde está e sai na hora certa."*
 
-## Comece por aqui
-1. **[CONTEXTO.md](CONTEXTO.md)**: o que já foi feito, o que falta (em ordem), decisões técnicas e armadilhas.
-2. **[docs/PROMPT.md](docs/PROMPT.md)**: especificação completa do sistema.
+Vue 3 + Vite + Tailwind 4 + MapLibre/deck.gl, com caminhões 3D (`public/models/caminhao-low-poly.glb`) e animações GSAP.
+A API fica em [HackSFS/rota-inteligente-backend](https://github.com/HackSFS/rota-inteligente-backend).
 
 ## Rodar
+Suba primeiro o backend (porta 3001; veja o README dele). Depois:
 ```bash
-npm install --fetch-retries=5
-cp backend/.env.example backend/.env   # opcional: TOMTOM_API_KEY
-npm run seed
-npm run dev
+npm install
+npm run dev        # http://localhost:5173 (o Vite repassa /api e /socket.io para localhost:3001)
 ```
-> O backend e o frontend ainda estão em construção (veja "Falta fazer" no CONTEXTO.md); `seed` e `dev` só funcionam depois dessas etapas.
+
+## Documentos
+- `DESIGN.md`: tema (seguindo a Uber), tokens e layout
+- `docs/PROMPT.md`: especificação completa do hackathon
+- `CONTEXTO.md`: histórico e decisões técnicas
+- Os dados que cada perfil vai ver estão no `DADOS-POR-PERFIL.md` do backend
