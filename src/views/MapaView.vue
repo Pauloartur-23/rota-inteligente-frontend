@@ -7,6 +7,7 @@ import { ScenegraphLayer } from '@deck.gl/mesh-layers'
 import * as maplibregl from 'maplibre-gl'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
+import gsap from 'gsap'
 import { entrarEmCascata, semMovimento, vMola } from '../animacoes'
 import { api, type Caminhao, type Incidente, type LngLat } from '../api'
 import MapaBase from '../components/MapaBase.vue'
@@ -203,10 +204,30 @@ function verRegiao(duracao = 1200) {
       [CENTRO[0] - dx, CENTRO[1] - dy],
       [CENTRO[0] + dx, CENTRO[1] + dy],
     ],
-    { padding: { top: 96, bottom: 40, left: 120, right: 40 }, pitch: 0, bearing: 0, duration: duracao }, // à esquerda fica a nav flutuante
+    { padding: 40, pitch: 0, bearing: 0, duration: duracao },
   )
 }
 const verPorto = () => mapa?.flyTo({ ...VISTA_PORTO, duration: 1400 })
+function verBr280() {
+  const linha = estado.value?.br280 ?? []
+  if (!mapa || !linha.length) return
+  const lngs = linha.map((p) => p[0])
+  const lats = linha.map((p) => p[1])
+  mapa.fitBounds(
+    [
+      [Math.min(...lngs), Math.min(...lats)],
+      [Math.max(...lngs), Math.max(...lats)],
+    ],
+    { padding: 80, pitch: 45, bearing: -20, duration: 1400 },
+  )
+}
+
+const VISTAS = [
+  { id: 'regiao', rotulo: 'Região', ir: () => verRegiao() },
+  { id: 'br280', rotulo: 'BR-280', ir: verBr280 },
+  { id: 'porto', rotulo: 'Porto', ir: verPorto },
+] as const
+const vista = ref<(typeof VISTAS)[number]['id']>('regiao')
 
 function elemento(classe: string, filhos: (Node | string)[]) {
   const el = document.createElement('div')
@@ -328,48 +349,142 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
 })
 
-const chips = ref<HTMLElement>()
-onMounted(() => entrarEmCascata(chips.value!.children, { y: -10, delay: 0.15 }))
+// Seletor de vistas: o marcador branco desliza até a opção escolhida
+const seletor = ref<HTMLElement>()
+const marcador = ref<HTMLElement>()
+function escolher(v: (typeof VISTAS)[number], instantaneo = false) {
+  if (!instantaneo) v.ir()
+  vista.value = v.id
+  const alvo = seletor.value?.querySelector<HTMLElement>(`[data-vista="${v.id}"]`)
+  if (!alvo || !marcador.value) return
+  const props = { x: alvo.offsetLeft, width: alvo.offsetWidth }
+  if (instantaneo || semMovimento()) gsap.set(marcador.value, props)
+  else gsap.to(marcador.value, { ...props, duration: 0.5, ease: 'power4.out', overwrite: 'auto' })
+}
+
+const cartao = ref<HTMLElement>()
+onMounted(() => {
+  escolher(VISTAS[0], true)
+  entrarEmCascata(cartao.value!.querySelectorAll('.entra'), { y: 12, delay: 0.1 })
+})
 </script>
 
 <template>
-  <div class="relative min-h-0">
-    <MapaBase :centro="CENTRO" :zoom="8.5" @pronto="aoFicarPronto" />
+  <div class="flex min-h-0 flex-col gap-6 overflow-y-auto px-6 py-6 lg:flex-row lg:gap-9 lg:overflow-hidden lg:px-14 lg:py-8">
+    <!-- Cartão lateral no estilo da Uber -->
+    <aside ref="cartao" class="flex w-full shrink-0 flex-col self-start overflow-hidden rounded-xl border border-borda bg-fundo lg:w-[380px]">
+      <div class="entra grid h-[200px] place-items-center bg-fundo-2 text-[13px] text-tinta-3 lg:h-[240px]">Ilustração</div>
+      <div class="flex flex-col gap-4 p-4">
+        <div class="entra">
+          <h1 class="text-[28px] leading-tight font-bold tracking-tight">Mapa da operação</h1>
+          <p class="mt-2 text-[16px] leading-snug text-tinta-2">
+            Acompanhe os caminhões a caminho do Porto de São Francisco do Sul. Cada um espera na origem e sai na hora certa, sem fila na BR-280.
+          </p>
+        </div>
 
-    <div ref="chips" class="absolute top-3 right-3 left-[100px] z-[5] flex flex-wrap gap-2" aria-label="Camadas do mapa">
-      <button v-mola="camadas.rotas" class="chip-mapa" :aria-pressed="camadas.rotas" @click="camadas.rotas = !camadas.rotas">Rotas</button>
-      <button v-mola="camadas.br280" class="chip-mapa" :aria-pressed="camadas.br280" title="Trecho crítico da BR-280 até o porto" @click="camadas.br280 = !camadas.br280">
-        BR-280
-      </button>
-      <button
-        v-mola="camadas.transito"
-        class="chip-mapa"
-        :aria-pressed="camadas.transito"
-        :disabled="!temTomTom"
-        :title="temTomTom ? 'Trânsito ao vivo e incidentes da TomTom' : 'Precisa da TOMTOM_API_KEY no backend'"
-        @click="camadas.transito = !camadas.transito"
-      >
-        Trânsito
-      </button>
-      <span class="mx-1" />
-      <button v-mola class="chip-mapa" @click="verRegiao()">Região</button>
-      <button v-mola class="chip-mapa" @click="verPorto">Porto</button>
-    </div>
+        <div ref="seletor" class="entra relative grid grid-cols-3 rounded-lg bg-fundo-2 p-1" role="tablist" aria-label="Vista do mapa">
+          <span ref="marcador" class="pointer-events-none absolute top-1 bottom-1 left-0 rounded-lg border-2 border-tinta bg-fundo" aria-hidden="true" />
+          <button
+            v-for="v in VISTAS"
+            :key="v.id"
+            :data-vista="v.id"
+            role="tab"
+            :aria-selected="vista === v.id"
+            class="relative h-11 rounded-lg text-[15px] font-medium"
+            @click="escolher(v)"
+          >
+            {{ v.rotulo }}
+          </button>
+        </div>
 
-    <div v-if="incidenteAberto" class="cartao-flutuante absolute top-16 right-3 z-[6] w-[280px] p-4 text-[14px]">
-      <div class="flex items-start justify-between gap-2">
-        <strong>{{ incidenteAberto.via || 'Incidente' }}</strong>
-        <button class="pilula w-8 justify-center px-0" aria-label="Fechar" @click="incidenteAberto = null">×</button>
+        <div class="entra flex flex-col gap-3">
+          <button v-mola class="linha" :aria-pressed="camadas.rotas" @click="camadas.rotas = !camadas.rotas">
+            <span class="size-2.5 rounded-full bg-tinta" />Rotas dos caminhões<span class="chave" />
+          </button>
+          <button v-mola class="linha" :aria-pressed="camadas.br280" @click="camadas.br280 = !camadas.br280">
+            <span class="size-2.5 bg-tinta" />Trecho crítico da BR-280<span class="chave" />
+          </button>
+          <button
+            class="linha"
+            :aria-pressed="camadas.transito"
+            :disabled="!temTomTom"
+            :title="temTomTom ? 'Trânsito ao vivo e incidentes da TomTom' : 'Precisa da TOMTOM_API_KEY no backend'"
+            @click="camadas.transito = !camadas.transito"
+          >
+            <span class="size-2.5 rotate-45 bg-tinta" />Trânsito ao vivo<span class="chave" />
+          </button>
+        </div>
+
+        <button class="entra h-12 rounded-lg bg-fundo-3 text-[16px] font-medium text-tinta-3" disabled title="Login: em breve">Entrar para ver sua operação</button>
       </div>
-      <p class="mt-1">{{ incidenteAberto.descricao }}</p>
-      <p v-if="incidenteAberto.atrasoMin" class="mt-1 text-tinta-2">Atraso: +{{ incidenteAberto.atrasoMin }} min</p>
-    </div>
+    </aside>
 
-    <div v-if="!estado" class="absolute inset-0 z-20 grid place-items-center bg-fundo/80 text-center">
-      <p v-if="op.erro" class="max-w-sm text-[14px]">
-        Não deu para carregar a operação: {{ op.erro }}.<br /><span class="text-tinta-2">Confira se o backend está rodando (npm run dev).</span>
-      </p>
-      <p v-else class="text-[14px] text-tinta-2">Carregando a operação…</p>
-    </div>
+    <!-- Mapa -->
+    <section class="relative min-h-[60vh] flex-1 overflow-hidden rounded-xl lg:min-h-0" aria-label="Mapa da operação">
+      <MapaBase :centro="CENTRO" :zoom="8.5" @pronto="aoFicarPronto" />
+
+      <div v-if="incidenteAberto" class="cartao-flutuante absolute top-3 right-3 z-[6] w-[280px] p-4 text-[14px]">
+        <div class="flex items-start justify-between gap-2">
+          <strong>{{ incidenteAberto.via || 'Incidente' }}</strong>
+          <button class="pilula w-8 justify-center px-0" aria-label="Fechar" @click="incidenteAberto = null">×</button>
+        </div>
+        <p class="mt-1">{{ incidenteAberto.descricao }}</p>
+        <p v-if="incidenteAberto.atrasoMin" class="mt-1 text-tinta-2">Atraso: +{{ incidenteAberto.atrasoMin }} min</p>
+      </div>
+
+      <div v-if="!estado" class="absolute inset-0 z-20 grid place-items-center bg-fundo/80 text-center">
+        <p v-if="op.erro" class="max-w-sm text-[14px]">
+          Não deu para carregar a operação: {{ op.erro }}.<br /><span class="text-tinta-2">Confira se o backend está rodando (npm run dev).</span>
+        </p>
+        <p v-else class="text-[14px] text-tinta-2">Carregando a operação…</p>
+      </div>
+    </section>
   </div>
 </template>
+
+<style scoped>
+/* Linha de opção no jeito dos campos da Uber: cinza claro, marcador à esquerda, chave à direita */
+.linha {
+  display: flex;
+  height: 48px;
+  align-items: center;
+  gap: 14px;
+  border-radius: 8px;
+  background: #f3f3f3;
+  padding: 0 16px;
+  text-align: left;
+  font-size: 16px;
+  color: #000;
+}
+.linha:disabled {
+  color: #757575;
+  cursor: not-allowed;
+}
+.chave {
+  position: relative;
+  margin-left: auto;
+  height: 22px;
+  width: 38px;
+  border-radius: 999px;
+  background: #cbcbcb;
+  transition: background 0.25s;
+}
+.chave::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  height: 16px;
+  width: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.linha[aria-pressed='true'] .chave {
+  background: #000;
+}
+.linha[aria-pressed='true'] .chave::after {
+  transform: translateX(16px);
+}
+</style>

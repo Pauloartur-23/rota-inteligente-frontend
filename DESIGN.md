@@ -2,8 +2,8 @@
 
 Referência visual: **Uber** (uber.com/br/pt-br e o design system Base) para tema, cores e componentes. Layout das telas: os **prints enviados pela equipe** (dashboard claro com navegação lateral; mapa em tela cheia com painéis flutuantes). Telas simples: pouca informação por bloco, uma ação principal por cartão.
 
-## Regra do mapa
-O mapa base **não muda**: MapLibre + deck.gl com o estilo claro `positron` do OpenFreeMap (branco, sem token). A interface flutua por cima dele. A cor no mapa fica para o status dos caminhões, as rotas e os destaques (BR-280, cerca do pátio).
+## Mapa
+Base MapLibre + deck.gl com o estilo `positron` do OpenFreeMap (sem token), recolorido no jeito do mapa da Uber em `MapaBase.vue` (`TEMA`): fundo `#eceff4`, ruas brancas, rodovias `#a3abd0`, água `#a8d3f7`, parques verde-claro. A cor de destaque no mapa fica para o status dos caminhões, as rotas e os destaques (BR-280, cerca do pátio).
 
 ## Cores (tokens em `frontend/src/style.css`)
 | Token | Valor | Uso |
@@ -34,10 +34,11 @@ Escala: título de página 22 px · título de cartão 16 a 20 px · interface 1
 ## Componentes (classes em `style.css`)
 `pilula`, `pilula-escura` (sobre a barra preta), `chip-mapa` (sobre o mapa), `botao` (preto), `botao-2` (cinza), `campo`, `cartao-flutuante`, `rotulo`.
 
-## Layout
-- Navegação lateral preta de 76 px (`NavLateral.vue`), com ícone e rótulo em cada item: Mapa e os perfis Motorista, Cliente, Transportadora e Porto, que por enquanto são placeholders. Embaixo, idioma e Entrar (o login vem depois). Não há barra superior.
-- Mapa da operação: só o mapa, com chips de camadas e vistas (Região, Porto) no topo. Os dados que cada perfil vê estão em `backend/DADOS-POR-PERFIL.md` e voltam nas interfaces de cada perfil.
-- Caminhões: modelo 3D (`frontend/public/models/caminhao-low-poly.glb`, materiais PBR) em qualquer zoom, com no mínimo 3 px por metro (~45 px, como os carros no app da Uber), sobre um disco com a cor do status.
+## Layout (referência: Uber Envios)
+- Barra superior branca de 64 px (`NavSuperior.vue`): marca (placeholder), abas com ícone e sublinhado preto que desliza (GSAP). Só a aba Mapa existe; Motorista, Cliente, Transportadora e Porto são placeholders. À direita, "Atividade" e a conta (o login vem depois).
+- Página do mapa: cartão à esquerda (380 px, borda e raio de 12 px) com área de ilustração (placeholder), título, texto, seletor de vistas (Região, BR-280, Porto) com marcador deslizante, linhas de camada com chave e o botão de login desativado. O mapa ocupa o resto, com cantos arredondados.
+- Os dados que cada perfil vê estão no `DADOS-POR-PERFIL.md` do backend e voltam nas interfaces de cada perfil.
+- Caminhões: modelo 3D (`public/models/caminhao-low-poly.glb`, materiais PBR) em qualquer zoom, com no mínimo 3 px por metro (~45 px), sobre um disco com a cor do status, girando suavemente nas curvas.
 
 ## Tom
 Direto e operacional, em português do Brasil: "Saia às 08:36", "Pausar terminal", "Seguir caminhão". Sem jargão de IA, sem métricas inventadas: os números da tela vêm da simulação.

@@ -8,6 +8,38 @@ import type { LngLat } from '../api'
 
 const ESTILO = 'https://tiles.openfreemap.org/styles/positron'
 
+// Tema no jeito do mapa da Uber: fundo cinza-azulado, ruas brancas, rodovias azul-acinzentadas, água azul-clara.
+// Só recolore camadas do positron (os dados e os rótulos continuam os do OpenFreeMap).
+const RODOVIA = '#a3abd0'
+const TEMA: Record<string, Record<string, string>> = {
+  background: { 'background-color': '#eceff4' },
+  landuse_residential: { 'fill-color': '#e6e9f0' },
+  park: { 'fill-color': '#dceadc' },
+  landcover_wood: { 'fill-color': '#e2ebe2' },
+  water: { 'fill-color': '#a8d3f7' },
+  waterway: { 'line-color': '#a8d3f7' },
+  building: { 'fill-color': '#e1e4eb' },
+  highway_path: { 'line-color': '#ffffff' },
+  highway_minor: { 'line-color': '#ffffff' },
+  highway_major_casing: { 'line-color': '#d5d9e3' },
+  highway_major_inner: { 'line-color': '#ffffff' },
+  highway_major_subtle: { 'line-color': '#ffffff' },
+  highway_motorway_casing: { 'line-color': '#8f98c0' },
+  highway_motorway_inner: { 'line-color': RODOVIA },
+  highway_motorway_subtle: { 'line-color': RODOVIA },
+  highway_motorway_bridge_casing: { 'line-color': '#8f98c0' },
+  highway_motorway_bridge_inner: { 'line-color': RODOVIA },
+  tunnel_motorway_casing: { 'line-color': '#b9bfd9' },
+  tunnel_motorway_inner: { 'line-color': '#d3d7ea' },
+}
+
+function aplicarTema(m: maplibregl.Map) {
+  for (const [camada, pintura] of Object.entries(TEMA)) {
+    if (!m.getLayer(camada)) continue // o estilo pode mudar de versão: camada que sumiu é só ignorada
+    for (const [prop, valor] of Object.entries(pintura)) m.setPaintProperty(camada, prop as Parameters<typeof m.setPaintProperty>[1], valor)
+  }
+}
+
 const props = defineProps<{ centro: LngLat; zoom: number }>()
 const emit = defineEmits<{ pronto: [mapa: maplibregl.Map, overlay: MapboxOverlay] }>()
 
@@ -23,6 +55,7 @@ onMounted(() => {
     falhou.value = true // sem WebGL2 (ex.: navegador embutido do Claude Desktop)
     return
   }
+  mapa.once('style.load', () => aplicarTema(mapa!))
   mapa.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right')
   overlay = new MapboxOverlay({ interleaved: false, layers: [] })
   mapa.addControl(overlay as unknown as maplibregl.IControl)
