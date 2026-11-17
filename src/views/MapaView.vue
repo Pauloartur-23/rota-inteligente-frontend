@@ -7,7 +7,7 @@ import { ScenegraphLayer } from '@deck.gl/mesh-layers'
 import * as maplibregl from 'maplibre-gl'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
-import { entrarEmCascata, vMola } from '../animacoes'
+import { entrarEmCascata, semMovimento, vMola } from '../animacoes'
 import { api, type Caminhao, type Incidente, type LngLat } from '../api'
 import MapaBase from '../components/MapaBase.vue'
 import { EM_VIAGEM, rgba, STATUS } from '../status'
@@ -120,8 +120,41 @@ function montarCamadas() {
     )
   }
 
-  // Caminhões: modelo 3D em qualquer zoom, sobre um disco com a cor do status (o modelo mantém as cores dele)
-  out.push(
+  return out
+}
+
+// ---------- Caminhões (com giro suave) ----------
+
+// O servidor manda o rumo novo uma vez por minuto simulado; aqui o rumo exibido gira até ele quadro a quadro,
+// pelo lado mais curto, para o caminhão fazer a curva em vez de virar de uma vez.
+const rumoVisto = new Map<number, number>()
+const quadro = ref(0)
+let raf = 0
+let ultimoQuadro = performance.now()
+function girar(t = performance.now()) {
+  // ~90% do giro em 0,4 s, igual em telas de 60 Hz ou 165 Hz
+  const fator = 1 - Math.exp(-(t - ultimoQuadro) / 170)
+  ultimoQuadro = t
+  let mexeu = false
+  for (const c of estado.value?.caminhoes ?? []) {
+    const atual = rumoVisto.get(c.id) ?? c.heading
+    const falta = ((((c.heading - atual) % 360) + 540) % 360) - 180
+    const passo = semMovimento() || Math.abs(falta) < 0.5 ? falta : falta * fator
+    if (passo) {
+      rumoVisto.set(c.id, atual + passo)
+      mexeu = true
+    } else if (!rumoVisto.has(c.id)) rumoVisto.set(c.id, atual)
+  }
+  if (mexeu) quadro.value++
+  raf = requestAnimationFrame(girar)
+}
+raf = requestAnimationFrame(girar)
+
+function camadasCaminhoes() {
+  const cams = estado.value?.caminhoes ?? []
+  const q = quadro.value // redesenha a orientação enquanto algum caminhão está girando
+  return [
+    // Modelo 3D em qualquer zoom, sobre um disco com a cor do status (o modelo mantém as cores dele)
     new ScatterplotLayer<Caminhao>({
       id: 'status',
       data: cams,
@@ -141,18 +174,20 @@ function montarCamadas() {
       scenegraph: MODELO,
       getPosition: (c) => [c.lng, c.lat, 0],
       // glTF é Y para cima com a frente em +Z: roll 90 deixa em pé; a frente fica para o sul, daí 180 − rumo
-      getOrientation: (c) => [0, 180 - c.heading, 90],
+      getOrientation: (c) => [0, 180 - (rumoVisto.get(c.id) ?? c.heading), 90],
       sizeScale: 1,
       sizeMinPixels: PX_POR_METRO_MIN,
       _lighting: 'pbr', // usa os materiais do .glb; precisa das LUZES (sem elas o modelo sai preto)
       transitions: TRANSICAO,
+      updateTriggers: { getOrientation: q },
     }),
-  )
-  return out
+  ]
 }
 
+// As camadas de fundo só mudam com o estado; as dos caminhões também mudam a cada quadro do giro
+const camadasBase = computed(montarCamadas)
 watchEffect(() => {
-  if (pronto.value && overlay) overlay.setProps({ layers: montarCamadas() })
+  if (pronto.value && overlay) overlay.setProps({ layers: [...camadasBase.value, ...camadasCaminhoes()] })
 })
 
 // ---------- Vistas, marcadores e trânsito ----------
@@ -288,7 +323,10 @@ function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
   pronto.value = true
 }
 
-onBeforeUnmount(() => clearInterval(timerIncidentes))
+onBeforeUnmount(() => {
+  clearInterval(timerIncidentes)
+  cancelAnimationFrame(raf)
+})
 
 const chips = ref<HTMLElement>()
 onMounted(() => entrarEmCascata(chips.value!.children, { y: -10, delay: 0.15 }))
