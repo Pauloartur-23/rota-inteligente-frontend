@@ -8,7 +8,7 @@ import * as maplibregl from 'maplibre-gl'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import gsap from 'gsap'
-import { entrarEmCascata, semMovimento, vMola } from '../animacoes'
+import { entrarEmCascata, semMovimento } from '../animacoes'
 import { api, type Caminhao, type Incidente, type LngLat } from '../api'
 import MapaBase from '../components/MapaBase.vue'
 import { EM_VIAGEM, rgba, STATUS } from '../status'
@@ -370,14 +370,14 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-col gap-6 overflow-y-auto px-6 py-6 lg:flex-row lg:gap-9 lg:overflow-hidden lg:px-14 lg:py-8">
+  <div class="flex min-h-0 flex-col gap-4 overflow-y-auto p-4 lg:flex-row lg:gap-5 lg:overflow-hidden">
     <!-- Cartão lateral no estilo da Uber -->
-    <aside ref="cartao" class="flex w-full shrink-0 flex-col self-start overflow-hidden rounded-xl border border-borda bg-fundo lg:w-[380px]">
-      <div class="entra grid h-[200px] place-items-center bg-fundo-2 text-[13px] text-tinta-3 lg:h-[240px]">Ilustração</div>
-      <div class="flex flex-col gap-4 p-4">
+    <aside ref="cartao" class="flex max-h-full w-full shrink-0 flex-col self-start overflow-y-auto rounded-xl border border-borda bg-fundo lg:w-[440px]">
+      <div class="entra grid h-[220px] place-items-center bg-fundo-2 text-[14px] text-tinta-3 lg:h-[200px]">Ilustração</div>
+      <div class="flex flex-col gap-5 p-6">
         <div class="entra">
-          <h1 class="text-[28px] leading-tight font-bold tracking-tight">Mapa da operação</h1>
-          <p class="mt-2 text-[16px] leading-snug text-tinta-2">
+          <h1 class="text-[34px] leading-tight font-bold tracking-tight">Mapa da operação</h1>
+          <p class="mt-3 text-[18px] leading-snug text-tinta-2">
             Acompanhe os caminhões a caminho do Porto de São Francisco do Sul. Cada um espera na origem e sai na hora certa, sem fila na BR-280.
           </p>
         </div>
@@ -390,7 +390,7 @@ onMounted(() => {
             :data-vista="v.id"
             role="tab"
             :aria-selected="vista === v.id"
-            class="relative h-11 rounded-lg text-[15px] font-medium"
+            class="relative h-13 rounded-lg text-[17px] font-medium"
             @click="escolher(v)"
           >
             {{ v.rotulo }}
@@ -398,10 +398,10 @@ onMounted(() => {
         </div>
 
         <div class="entra flex flex-col gap-3">
-          <button v-mola class="linha" :aria-pressed="camadas.rotas" @click="camadas.rotas = !camadas.rotas">
+          <button class="linha" :aria-pressed="camadas.rotas" @click="camadas.rotas = !camadas.rotas">
             <span class="size-2.5 rounded-full bg-tinta" />Rotas dos caminhões<span class="chave" />
           </button>
-          <button v-mola class="linha" :aria-pressed="camadas.br280" @click="camadas.br280 = !camadas.br280">
+          <button class="linha" :aria-pressed="camadas.br280" @click="camadas.br280 = !camadas.br280">
             <span class="size-2.5 bg-tinta" />Trecho crítico da BR-280<span class="chave" />
           </button>
           <button
@@ -415,7 +415,7 @@ onMounted(() => {
           </button>
         </div>
 
-        <button class="entra h-12 rounded-lg bg-fundo-3 text-[16px] font-medium text-tinta-3" disabled title="Login: em breve">Entrar para ver sua operação</button>
+        <button class="entra h-14 rounded-lg bg-fundo-3 text-[18px] font-medium text-tinta-3" disabled title="Login: em breve">Entrar para ver sua operação</button>
       </div>
     </aside>
 
@@ -446,14 +446,14 @@ onMounted(() => {
 /* Linha de opção no jeito dos campos da Uber: cinza claro, marcador à esquerda, chave à direita */
 .linha {
   display: flex;
-  height: 48px;
+  height: 56px;
   align-items: center;
   gap: 14px;
   border-radius: 8px;
   background: #f3f3f3;
   padding: 0 16px;
   text-align: left;
-  font-size: 16px;
+  font-size: 18px;
   color: #000;
 }
 .linha:disabled {

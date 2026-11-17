@@ -2,7 +2,8 @@
 // Barra superior no estilo da Uber: marca, abas com ícone e sublinhado, e à direita atividade + conta.
 // Só o Mapa existe; os perfis e a conta são placeholders até o login e as interfaces de cada um.
 import gsap from 'gsap'
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { semMovimento } from '../animacoes'
 
 const PERFIS = [
@@ -15,7 +16,7 @@ const PERFIS = [
 const abas = ref<HTMLElement>()
 const traco = ref<HTMLElement>()
 
-// O sublinhado desliza até a aba sob o mouse e volta para a aba ativa ao sair
+// O sublinhado fica na aba ativa e só desliza quando a aba muda de verdade (clique que troca a página)
 function moverPara(aba: HTMLElement | null | undefined, instantaneo = false) {
   if (!aba || !traco.value) return
   const props = { x: aba.offsetLeft, width: aba.offsetWidth }
@@ -23,9 +24,14 @@ function moverPara(aba: HTMLElement | null | undefined, instantaneo = false) {
   else gsap.to(traco.value, { ...props, duration: 0.45, ease: 'power4.out', overwrite: 'auto' })
 }
 const ativa = () => abas.value?.querySelector<HTMLElement>('.aba.ativa')
-function aoPassar(e: PointerEvent) {
-  moverPara((e.target as HTMLElement).closest<HTMLElement>('.aba'))
-}
+const rota = useRoute()
+watch(
+  () => rota.path,
+  async () => {
+    await nextTick()
+    moverPara(ativa())
+  },
+)
 
 onMounted(async () => {
   await nextTick()
@@ -34,11 +40,11 @@ onMounted(async () => {
 </script>
 
 <template>
-  <header class="relative z-20 flex h-16 shrink-0 items-center gap-10 border-b border-borda bg-fundo px-6 lg:px-14">
+  <header class="relative z-20 flex h-16 shrink-0 items-center gap-10 border-b border-borda bg-fundo px-4">
     <!-- placeholder da marca -->
     <span class="grid h-9 w-[104px] place-items-center rounded-lg border border-dashed border-borda text-[12px] font-medium text-tinta-3">Logo</span>
 
-    <nav ref="abas" class="relative flex h-full items-stretch gap-2 overflow-x-auto" aria-label="Navegação principal" @pointerover="aoPassar" @pointerleave="moverPara(ativa())">
+    <nav ref="abas" class="relative flex h-full items-stretch gap-2 overflow-x-auto" aria-label="Navegação principal">
       <RouterLink to="/mapa" class="aba" active-class="ativa">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" /></svg>
         Mapa
