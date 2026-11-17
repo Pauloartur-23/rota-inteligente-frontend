@@ -16,6 +16,7 @@ import { useOperacao } from '../stores/operacao'
 
 const op = useOperacao()
 const { estado } = storeToRefs(op)
+op.conectar() // só o app conversa com o backend; o site público não abre o Socket.IO
 
 // Prompt: centralizado entre São Francisco do Sul e Joinville, com zoom que mostre as origens distantes.
 const CENTRO: LngLat = [-48.745, -26.272]

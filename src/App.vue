@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import NavSuperior from './components/NavSuperior.vue'
-import { useOperacao } from './stores/operacao'
 
-const op = useOperacao()
-onMounted(() => op.conectar())
+const rota = useRoute()
 </script>
 
 <template>
-  <div class="flex h-dvh flex-col bg-fundo text-tinta">
+  <!-- Site público: rola a página inteira e traz a própria nav -->
+  <RouterView v-if="rota.meta.site" />
+  <!-- App: barra superior fixa e a página ocupando o resto da tela -->
+  <div v-else class="flex h-dvh flex-col bg-fundo text-tinta">
     <NavSuperior />
     <RouterView class="min-h-0 flex-1" />
   </div>

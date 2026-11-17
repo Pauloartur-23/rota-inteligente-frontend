@@ -42,7 +42,7 @@ onMounted(async () => {
 <template>
   <header class="relative z-20 flex h-16 shrink-0 items-center gap-10 border-b border-borda bg-fundo px-4">
     <!-- placeholder da marca -->
-    <span class="grid h-9 w-[104px] place-items-center rounded-lg border border-dashed border-borda text-[12px] font-medium text-tinta-3">Logo</span>
+    <RouterLink to="/" class="grid h-9 w-[104px] place-items-center rounded-lg border border-dashed border-borda text-[12px] font-medium text-tinta-3" aria-label="Início do site">Logo</RouterLink>
 
     <nav ref="abas" class="relative flex h-full items-stretch gap-2 overflow-x-auto" aria-label="Navegação principal">
       <RouterLink to="/mapa" class="aba" active-class="ativa">
