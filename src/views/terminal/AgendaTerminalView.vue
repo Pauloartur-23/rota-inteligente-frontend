@@ -3,6 +3,7 @@
 // com a ocupação de cada janela de 1 h contra a descarga por hora do terminal.
 import { computed, ref } from 'vue'
 import { api } from '../../api'
+import Icone from '../../components/Icone.vue'
 import PaginaTransp from '../transportadora/PaginaTransp.vue'
 import { useAtualizar } from '../transportadora/atualizar'
 
@@ -57,9 +58,9 @@ const lista = computed(() => {
 <template>
   <PaginaTransp titulo="Agenda" :sub="dados ? `${dados.terminal.nome} · descarga de ${dados.terminal.porHora} caminhões por hora` : 'Caminhões agendados por dia'">
     <template #acoes>
-      <button type="button" class="tp-botao-linha" aria-label="Dia anterior" @click="somar(-1)">←</button>
+      <button type="button" class="tp-botao-linha" aria-label="Dia anterior" @click="somar(-1)"><Icone nome="angle-small-left" class="text-[18px]" /></button>
       <input v-model="dia" type="date" class="dia" aria-label="Dia" @change="atualizar()" />
-      <button type="button" class="tp-botao-linha" aria-label="Próximo dia" @click="somar(1)">→</button>
+      <button type="button" class="tp-botao-linha" aria-label="Próximo dia" @click="somar(1)"><Icone nome="angle-small-right" class="text-[18px]" /></button>
     </template>
 
     <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>

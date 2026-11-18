@@ -9,63 +9,63 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { semMovimento } from '../animacoes'
 import { useSessao } from '../stores/sessao'
+import Icone from './Icone.vue'
 
 const sessao = useSessao()
 sessao.carregar()
 
 const PERFIS = [
-  { rotulo: 'Motorista', icone: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0' },
-  { rotulo: 'Transportadora', icone: 'M2 7h11v9H2zM13 10h4.5l3.5 3.5V16h-8M6 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01' },
+  { rotulo: 'Motorista', icone: 'user' },
+  { rotulo: 'Transportadora', icone: 'truck-side' },
 ]
 const ABAS_DA_CONTA: Record<string, { to: string; rotulo: string; icone: string }[]> = {
   triagem: [
-    { to: '/triagem', rotulo: 'Triagem', icone: 'M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4' },
-    { to: '/triagem/vagas', rotulo: 'Vagas', icone: 'M3 5h8v14H3zM13 5h8v14h-8' },
+    { to: '/triagem', rotulo: 'Triagem', icone: 'list-check' },
+    { to: '/triagem/vagas', rotulo: 'Vagas', icone: 'parking' },
   ],
   porto: [
-    { to: '/porto', rotulo: 'Porto', icone: 'M12 4v16M8 7h8M12 4a2 2 0 1 0 0-.01M5 13a7 7 0 0 0 14 0' },
-    { to: '/porto/pedidos', rotulo: 'Pedidos e navios', icone: 'M3 17h18l-2 4H5zM6 17V9h12v8M9 9V5h6v4' },
-    { to: '/porto/transportadoras', rotulo: 'Transportadoras', icone: 'M2 7h11v9H2zM13 10h4.5l3.5 3.5V16h-8M6 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01' },
-    { to: '/porto/cotas', rotulo: 'Cotas dos terminais', icone: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
-    { to: '/porto/locais', rotulo: 'Locais e rotas', icone: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' },
-    { to: '/porto/cadastros', rotulo: 'Aprovar cadastros', icone: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 11l2 2 4-4' },
+    { to: '/porto', rotulo: 'Porto', icone: 'anchor' },
+    { to: '/porto/pedidos', rotulo: 'Pedidos e navios', icone: 'ship' },
+    { to: '/porto/transportadoras', rotulo: 'Transportadoras', icone: 'truck-side' },
+    { to: '/porto/cotas', rotulo: 'Cotas dos terminais', icone: 'chart-histogram' },
+    { to: '/porto/locais', rotulo: 'Locais e rotas', icone: 'marker' },
+    { to: '/porto/cadastros', rotulo: 'Aprovar cadastros', icone: 'user-check' },
   ],
   terminal: [
-    { to: '/terminal', rotulo: 'Terminal', icone: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6M2 20h20' },
-    { to: '/terminal/cotas', rotulo: 'Cotas e imprevistos', icone: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
-    { to: '/terminal/pedidos', rotulo: 'Pedidos e navios', icone: 'M3 17h18l-2 4H5zM6 17V9h12v8M9 9V5h6v4' },
-    { to: '/terminal/validar', rotulo: 'Validar pedidos', icone: 'M9 12l2 2 4-4M4 4h16v16H4z' },
-    { to: '/terminal/agenda', rotulo: 'Agenda', icone: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4' },
+    { to: '/terminal', rotulo: 'Terminal', icone: 'warehouse-alt' },
+    { to: '/terminal/cotas', rotulo: 'Cotas e imprevistos', icone: 'chart-histogram' },
+    { to: '/terminal/pedidos', rotulo: 'Pedidos e navios', icone: 'ship' },
+    { to: '/terminal/validar', rotulo: 'Validar pedidos', icone: 'check-circle' },
+    { to: '/terminal/agenda', rotulo: 'Agenda', icone: 'calendar' },
   ],
   cliente: [
-    { to: '/cliente', rotulo: 'Cliente', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' },
-    { to: '/cliente/pedidos', rotulo: 'Meus pedidos', icone: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5' },
+    { to: '/cliente', rotulo: 'Cliente', icone: 'briefcase' },
+    { to: '/cliente/pedidos', rotulo: 'Meus pedidos', icone: 'file-invoice' },
   ],
 }
 const AREAS = [
-  { to: '/porto', rotulo: 'Porto', icone: 'M12 4v16M8 7h8M12 4a2 2 0 1 0 0-.01M5 13a7 7 0 0 0 14 0' },
-  { to: '/terminal', rotulo: 'Terminal', icone: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6M2 20h20' },
-  { to: '/triagem', rotulo: 'Triagem', icone: 'M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4' },
-  { to: '/cliente', rotulo: 'Cliente', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' },
+  { to: '/porto', rotulo: 'Porto', icone: 'anchor' },
+  { to: '/terminal', rotulo: 'Terminal', icone: 'warehouse-alt' },
+  { to: '/triagem', rotulo: 'Triagem', icone: 'list-check' },
+  { to: '/cliente', rotulo: 'Cliente', icone: 'briefcase' },
 ]
 
 const I = {
-  inicio: 'M3 11l9-7 9 7v9h-6v-6H9v6H3z',
-  mapa: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
-  navio: 'M3 15l2 5h14l2-5zM6 15V9h12v6M12 4v5',
-  motorista: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0',
-  operador: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0M17 4l3 3',
-  caminhao: 'M2 7h11v9H2zM13 10h4.5l3.5 3.5V16h-8M6 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01',
-  agenda: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
-  pedido: 'M5 3h14v18H5zM9 7h6M9 11h6M9 15h4',
-  cliente: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16',
+  inicio: 'home',
+  mapa: 'map',
+  navio: 'ship-side',
+  motorista: 'user',
+  operador: 'user-gear',
+  caminhao: 'truck-side',
+  agenda: 'calendar',
+  pedido: 'file-invoice',
+  cliente: 'briefcase',
 }
 const TRANSPORTADORA = [
     { para: '/transportadora', rotulo: 'Início', icone: I.inicio },
     { para: '/transportadora/pedidos', rotulo: 'Pedidos', icone: I.pedido },
     { para: '/transportadora/viagens', rotulo: 'Importações e exportações', icone: I.navio },
     { para: '/transportadora/agenda', rotulo: 'Agenda', icone: I.agenda },
-    { para: '/mapa', rotulo: 'Mapa', icone: I.mapa },
     { para: '/transportadora/transportes', rotulo: 'Transportes', icone: I.caminhao },
     { para: '/transportadora/clientes', rotulo: 'Clientes', icone: I.cliente },
     { para: '/transportadora/motoristas', rotulo: 'Motoristas', icone: I.motorista },
@@ -73,8 +73,8 @@ const TRANSPORTADORA = [
 ]
 const LINKS: Record<string, { para: string; rotulo: string; icone: string }[]> = {
   transportadora: TRANSPORTADORA,
-  // operador: sem Mapa e sem Operadores
-  operador: [{ para: '/operador', rotulo: 'Painel', icone: I.inicio }, ...TRANSPORTADORA.slice(1).filter((l) => l.para !== '/mapa' && l.para !== '/transportadora/operadores')],
+  // operador: sem Operadores
+  operador: [{ para: '/operador', rotulo: 'Painel', icone: I.inicio }, ...TRANSPORTADORA.slice(1).filter((l) => l.para !== '/transportadora/operadores')],
   motorista: [
     { para: '/motorista', rotulo: 'Hoje', icone: I.inicio },
     { para: '/motorista/rota', rotulo: 'Rota', icone: I.mapa },
@@ -149,7 +149,9 @@ onMounted(async () => {
   <!-- No celular as abas descem para uma segunda linha que rola na horizontal -->
   <header class="relative z-20 flex shrink-0 flex-wrap items-center gap-x-10 border-b border-borda bg-fundo px-4">
     <!-- placeholder da marca -->
-    <span class="grid h-9 w-[104px] shrink-0 place-items-center rounded-lg border border-dashed border-borda text-[12px] font-medium text-tinta-3">Logo</span>
+    <RouterLink to="/" class="flex h-9 shrink-0 items-center" aria-label="Porto, início do site">
+      <img src="/logo.png" alt="" class="h-8 w-8 object-contain" />
+    </RouterLink>
 
     <nav
       ref="abas"
@@ -158,27 +160,23 @@ onMounted(async () => {
     >
       <template v-if="links">
         <RouterLink v-for="l in links" :key="l.para" :to="l.para" class="aba" exact-active-class="ativa">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="l.icone" /></svg>
+          <Icone :nome="l.icone" />
           {{ l.rotulo }}
         </RouterLink>
       </template>
       <template v-else-if="ABAS_DA_CONTA[rota.meta.conta as string]">
         <RouterLink v-for="a in ABAS_DA_CONTA[rota.meta.conta as string]" :key="a.to" :to="a.to" class="aba" exact-active-class="ativa">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="a.icone" /></svg>
+          <Icone :nome="a.icone" />
           {{ a.rotulo }}
         </RouterLink>
       </template>
       <template v-else>
-        <RouterLink to="/mapa" class="aba" active-class="ativa">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="I.mapa" /></svg>
-          Mapa
-        </RouterLink>
         <RouterLink v-for="a in AREAS" :key="a.to" :to="a.to" class="aba" active-class="ativa">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="a.icone" /></svg>
+          <Icone :nome="a.icone" />
           {{ a.rotulo }}
         </RouterLink>
         <span v-for="p in PERFIS" :key="p.rotulo" class="aba text-tinta-3" aria-disabled="true" :title="`${p.rotulo}: em breve`">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="p.icone" /></svg>
+          <Icone :nome="p.icone" />
           {{ p.rotulo }}
         </span>
       </template>
@@ -193,22 +191,16 @@ onMounted(async () => {
         class="inline-flex h-10 items-center gap-2 rounded-full bg-fundo-2 px-4 text-[15px] font-medium text-tinta transition-colors hover:bg-fundo-3"
         active-class="!bg-tinta !text-white"
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
-          <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+        <Icone nome="bell" />
         <span class="hidden sm:inline" aria-hidden="true">Avisos</span>
       </RouterLink>
       <span v-else-if="!sessao.usuario" class="hidden h-10 items-center gap-2 rounded-full bg-fundo-2 px-4 text-[15px] font-medium text-tinta-3 sm:inline-flex" title="Atividade: em breve">
-        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
-          <path d="M6 3h12v18l-6-3-6 3zM9 8h6M9 12h6" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+        <Icone nome="clipboard-list" />
         Atividade
       </span>
       <RouterLink v-if="!sessao.usuario" to="/login" class="flex items-center gap-2 text-tinta" aria-label="Entrar" title="Entrar">
         <span class="grid size-10 place-items-center rounded-full bg-tinta text-white">
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
-            <path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20a7 7 0 0 1 14 0" stroke-linecap="round" />
-          </svg>
+          <Icone nome="user" class="text-[18px]" />
         </span>
       </RouterLink>
       <div v-else ref="conta" class="relative" @keydown.esc="menuAberto = false">
@@ -222,9 +214,7 @@ onMounted(async () => {
         >
           <img v-if="sessao.usuario.foto" :src="sessao.usuario.foto" alt="" class="avatar foto-avatar" />
           <span v-else class="avatar">{{ iniciais }}</span>
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" class="seta" :class="{ virada: menuAberto }">
-            <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
+          <Icone nome="angle-small-down" class="seta text-[16px]" :class="{ virada: menuAberto }" />
         </button>
         <Transition name="menu">
           <div v-if="menuAberto" role="menu" class="menu-conta">
@@ -237,12 +227,12 @@ onMounted(async () => {
               </div>
             </div>
             <RouterLink role="menuitem" to="/conta" class="item-menu">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" /></svg>
+              <Icone nome="settings" />
               Configurações
             </RouterLink>
             <div class="divisor" role="separator" />
             <button role="menuitem" type="button" class="item-menu" @click="sair">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></svg>
+              <Icone nome="sign-out-alt" />
               Sair
             </button>
           </div>
@@ -360,14 +350,8 @@ nav::-webkit-scrollbar {
   text-align: left;
   transition: background-color 0.15s;
 }
-.item-menu svg {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.item-menu i {
+  font-size: 20px;
 }
 .item-menu:hover,
 .item-menu:focus-visible {
@@ -388,13 +372,7 @@ nav::-webkit-scrollbar {
   opacity: 0;
   transform: scale(0.96) translateY(-4px);
 }
-.aba svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.aba i {
+  font-size: 18px;
 }
 </style>

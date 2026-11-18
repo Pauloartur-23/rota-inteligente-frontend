@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icone from '../../components/Icone.vue'
 // Fluxo do Carga Online (Paranaguá): o PORTO dá a cota diária a cada terminal; o TERMINAL divide entre as
 // transportadoras; cada transportadora usa as dela na ordem da fila. Mesmo componente nos dois modos.
 import { computed, reactive, ref, watch } from 'vue'
@@ -103,7 +104,7 @@ const retomar = () => enviar(() => api.post(`/terminais/${p.terminalId}/retomar`
     </ol>
 
     <p v-if="aviso" class="flex items-center justify-between gap-3 rounded-lg bg-fundo-2 px-4 py-3 text-[14px]" role="status">
-      {{ aviso }}<button class="text-tinta-3" aria-label="Fechar aviso" @click="aviso = ''">×</button>
+      {{ aviso }}<button class="text-tinta-3" aria-label="Fechar aviso" @click="aviso = ''"><Icone nome="cross-small" class="text-[18px]" /></button>
     </p>
     <p v-if="erro" class="rounded-lg bg-perigo-fundo px-4 py-3 text-[14px] text-perigo" role="alert">{{ erro }}</p>
     <p v-if="!p.painel" class="text-[14px] text-tinta-2">Carregando…</p>

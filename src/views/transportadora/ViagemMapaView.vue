@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icone from '../../components/Icone.vue'
 // Uma viagem no mapa (cópia do jeito do Mapa da operação, sem mexer nele): só este caminhão, a rota dele
 // (origem → triagem → terminal) e os três pontos. Ao lado, as informações da viagem e a troca de motorista.
 import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core'
@@ -174,7 +175,7 @@ const progresso = computed(() => Math.round((cam.value?.progresso ?? 0) * 100))
 <template>
   <div class="viagem sem-barra">
     <aside class="lado sem-barra" aria-label="Informações da viagem">
-      <RouterLink to="/transportadora/viagens" class="tp-link voltar">← Importações e exportações</RouterLink>
+      <RouterLink to="/transportadora/viagens" class="tp-link voltar"><Icone nome="arrow-small-left" class="align-middle" /> Importações e exportações</RouterLink>
       <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
       <p v-else-if="!v" class="tp-nota">Carregando a viagem…</p>
 

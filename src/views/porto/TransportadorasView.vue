@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icone from '../../components/Icone.vue'
 // Porto: cadastro das transportadoras. Apagar leva junto os caminhões dela (cascade) e devolve as cotas ao pool.
 import { computed, reactive, ref } from 'vue'
 import { api, type Transportadora } from '../../api'
@@ -103,7 +104,7 @@ async function confirmarExclusao() {
     </header>
 
     <p v-if="aviso" class="flex items-center justify-between gap-3 rounded-lg bg-fundo-2 px-4 py-3 text-[14px]" role="status">
-      {{ aviso }}<button class="text-tinta-3" aria-label="Fechar aviso" @click="aviso = ''">×</button>
+      {{ aviso }}<button class="text-tinta-3" aria-label="Fechar aviso" @click="aviso = ''"><Icone nome="cross-small" class="text-[18px]" /></button>
     </p>
 
     <!-- Formulário -->
