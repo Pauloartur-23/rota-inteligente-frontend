@@ -100,7 +100,7 @@ async function enviar() {
     <template v-else>
       <header>
         <h1 id="t-cadastro">Pedir cadastro</h1>
-        <p class="sub">Já tem acesso? <RouterLink to="/login" class="tp-link">Entrar</RouterLink></p>
+        <RouterLink to="/login" class="tp-botao-linha peq voltar">← Já tem cadastro? Faça login</RouterLink>
         <ol class="passos" aria-label="Etapas do cadastro">
           <li v-for="(e, i) in ETAPAS" :key="e" :class="{ feito: i < etapa, atual: i === etapa }" :aria-current="i === etapa ? 'step' : undefined">
             <span class="num">{{ i + 1 }}</span>{{ e }}
@@ -175,6 +175,7 @@ async function enviar() {
           <button class="tp-botao" :disabled="enviando">{{ etapa < 3 ? 'Continuar' : enviando ? 'Enviando…' : 'Enviar pedido' }}</button>
         </div>
       </form>
+      <p class="rodape">Já tem cadastro? <RouterLink to="/login" class="tp-link">Faça login</RouterLink></p>
     </template>
   </div>
 </template>
@@ -192,10 +193,14 @@ h1 {
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.sub {
-  margin: 4px 0 0;
+.voltar {
+  margin-top: 12px;
+}
+.rodape {
+  margin: 0;
   color: var(--color-tinta-2);
   font-size: 14px;
+  text-align: center;
 }
 .passos {
   display: grid;
