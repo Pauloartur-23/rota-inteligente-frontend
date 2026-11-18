@@ -7,7 +7,7 @@ export type Usuario = { id: number; nome: string; email: string; perfil: Perfil;
 
 /** Página inicial de cada perfil depois do login. */
 export const inicioDo = (p: Perfil) =>
-  p === 'admin' ? '/porto' : p === 'terminal' ? '/terminal' : p === 'triagem' ? '/triagem' : p === 'transportadora' ? '/equipe' : '/conta'
+  p === 'admin' ? '/porto' : p === 'terminal' ? '/terminal' : p === 'triagem' ? '/triagem' : p === 'cliente' ? '/cliente' : p === 'transportadora' ? '/equipe' : '/conta'
 
 export const useSessao = defineStore('sessao', () => {
   const usuario = ref<Usuario | null>(null)

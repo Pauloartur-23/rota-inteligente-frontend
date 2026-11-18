@@ -4,7 +4,7 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, type Caminhao, type EstadoVaga } from '../api'
-import MapaTriagem from '../components/MapaTriagem.vue'
+import MapaFoco from '../components/MapaFoco.vue'
 import QrLeitor from '../components/QrLeitor.vue'
 import { useOperacao } from '../stores/operacao'
 import { EM_VIAGEM, hora, minutos, previsaoChegada } from '../status'
@@ -219,6 +219,6 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
       </template>
     </aside>
 
-    <MapaTriagem v-if="triagem" :triagem-id="triagem.id" />
+    <MapaFoco v-if="triagem" :mostrar="(c) => c.triagemId === triagem!.id" :centro="[triagem.lng, triagem.lat]" />
   </div>
 </template>

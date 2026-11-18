@@ -69,6 +69,8 @@ export const router = createRouter({
         { path: 'pedidos', component: pedidos, props: { soDoTerminal: true } },
       ],
     },
+    // Cliente: acompanha o pedido pelo código (aberto, como um código de rastreio)
+    { path: '/cliente', name: 'cliente', component: () => import('./views/ClienteView.vue') },
     // Conta da triagem: duas páginas e a barra só com as abas dela (meta.conta); ?id= escolhe a triagem (admin)
     { path: '/triagem', name: 'triagem', component: () => import('./views/TriagemView.vue'), meta: { perfis: ['triagem', 'admin'], conta: 'triagem', secao: 'chegando' } },
     { path: '/triagem/vagas', name: 'triagem-vagas', component: () => import('./views/TriagemView.vue'), meta: { perfis: ['triagem', 'admin'], conta: 'triagem', secao: 'vagas' } },

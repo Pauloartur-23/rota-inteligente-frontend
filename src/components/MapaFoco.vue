@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Mapa ao lado das páginas da triagem: os locais da operação e só os caminhões desta triagem (com as rotas de quem
-// está chegando), centrado na triagem. Mesmas peças do mapa do porto (FilaMapa): marcadores, caminhões 3D e movimento.
+// Mapa ao lado das páginas de um perfil (triagem, cliente): os locais da operação e só os caminhões escolhidos
+// (`mostrar`), com as rotas de quem está a caminho. Com `centro`, abre nele; sem, enquadra os caminhões mostrados.
+// Mesmas peças do mapa do porto (FilaMapa): marcadores, caminhões 3D e movimento.
 import type { MapboxOverlay } from '@deck.gl/mapbox'
 import { PathLayer } from '@deck.gl/layers'
 import type * as maplibregl from 'maplibre-gl'
@@ -14,20 +15,23 @@ import { chaveIds, COR_SEM_TRANSPORTADORA, coresDasTransportadoras, EM_VIAGEM, r
 import { useOperacao } from '../stores/operacao'
 import MapaBase from './MapaBase.vue'
 
-const props = defineProps<{ triagemId: number }>()
+const props = withDefaults(defineProps<{ mostrar: (c: Caminhao) => boolean; centro?: LngLat; zoom?: number; selecionado?: number | null }>(), {
+  centro: undefined,
+  zoom: 11.5,
+  selecionado: null,
+})
 
 const op = useOperacao()
 const { estado } = storeToRefs(op)
-const zoom = ref(11.5)
+const zoom = ref(props.zoom)
 const movimento = usarMovimento(estado, zoom)
 
 let mapa: maplibregl.Map | null = null
 let overlay: MapboxOverlay | null = null
 const pronto = ref(false)
 
-const triagem = computed(() => estado.value?.triagens.find((t) => t.id === props.triagemId))
-const centro = computed<LngLat>(() => (triagem.value ? [triagem.value.lng, triagem.value.lat] : [-48.745, -26.272]))
-const cams = computed(() => (estado.value?.caminhoes ?? []).filter((c) => c.triagemId === props.triagemId).sort((a, b) => a.id - b.id))
+const cams = computed(() => (estado.value?.caminhoes ?? []).filter(props.mostrar).sort((a, b) => a.id - b.id))
+const ids = computed(() => chaveIds(cams.value.map((c) => c.id)))
 const cores = computed(() => coresDasTransportadoras(estado.value?.transportadoras ?? []))
 const corDe = (c: Caminhao) => cores.value.get(c.transportadoraId ?? -1) ?? COR_SEM_TRANSPORTADORA
 
@@ -53,13 +57,14 @@ const camadas = computed(() => {
     ...camadasDosCaminhoes({
       prefixo: 'tri',
       cams: lista,
-      geracao: chaveIds(lista.map((c) => c.id)),
+      geracao: ids.value,
       quadro: movimento.quadro.value,
       zoom: zoom.value,
       onde: movimento.onde,
       escala: movimento.escala,
       rumo: (c) => movimento.onde(c).rumo ?? c.heading,
       corDaTransportadora: corDe,
+      selecionado: props.selecionado,
     }),
   ]
 })
@@ -78,8 +83,28 @@ watch(
   },
 )
 
-// Troca de triagem (admin): voa até a nova
-watch(centro, (c) => mapa?.flyTo({ center: c, zoom: 11.5, duration: 800 }))
+/** Sem centro fixo: enquadra os caminhões mostrados (um só: aproxima nele). */
+function enquadrar(duracao = 900) {
+  if (!mapa || props.centro || !cams.value.length) return
+  const pts = cams.value.map((c) => movimento.onde(c).pos)
+  if (pts.length === 1) return void mapa.flyTo({ center: pts[0], zoom: 12, duration: duracao })
+  const lngs = pts.map((p) => p[0])
+  const lats = pts.map((p) => p[1])
+  mapa.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 70, maxZoom: 12, duration: duracao })
+}
+// Mudou o conjunto de caminhões (outro pedido) ou o centro (outra triagem): reenquadra
+watch(ids, () => enquadrar())
+// (compara o valor: quem passa um array novo a cada render não faz a câmera voar sem motivo)
+watch(
+  () => props.centro?.join(),
+  () => props.centro && mapa?.flyTo({ center: props.centro, zoom: props.zoom, duration: 800 }),
+)
+
+/** Leva a câmera até um caminhão (clique na lista). */
+function voarPara(c: Caminhao) {
+  mapa?.flyTo({ center: movimento.onde(c).pos, zoom: Math.max(mapa.getZoom(), 13), duration: 900 })
+}
+defineExpose({ voarPara })
 
 function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
   mapa = m
@@ -92,13 +117,14 @@ function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
   }
   m.on('zoom', aoZoom)
   aoZoom()
-  m.jumpTo({ center: centro.value, zoom: 11.5 })
+  if (props.centro) m.jumpTo({ center: props.centro, zoom: props.zoom })
   pronto.value = true
+  enquadrar(0)
 }
 </script>
 
 <template>
-  <section class="relative min-h-[60vh] flex-1 overflow-hidden rounded-xl lg:min-h-0" aria-label="Mapa da triagem">
-    <MapaBase :centro="centro" :zoom="11.5" @pronto="aoFicarPronto" />
+  <section class="relative min-h-[60vh] flex-1 overflow-hidden rounded-xl lg:min-h-0" aria-label="Mapa">
+    <MapaBase :centro="centro ?? [-48.745, -26.272]" :zoom="centro ? zoom : 9" @pronto="aoFicarPronto" />
   </section>
 </template>

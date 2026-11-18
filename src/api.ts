@@ -157,6 +157,17 @@ export type Transportadora = {
 }
 
 /** Uma viagem do pedido; `atual` = é a viagem que o caminhão está fazendo agora (o status ao vivo vale). */
+/** GET /api/pedidos/:codigo: o pedido do cliente e as viagens (cotas) dos caminhões dele. */
+export type PedidoCliente = {
+  codigo: string
+  empresa: string
+  terminal: string
+  navio: { nome: string; produto: string; tipoOperacao: 'exportacao' | 'importacao'; status: string; previsaoAtracacao: string }
+  toneladasNoNavio: number
+  toneladasFeitas: number
+  viagens: { caminhaoId: number; placa: string; janelaInicio: string; janelaFim: string; status: 'atribuida' | 'usada' | 'expirada' }[]
+}
+
 export type CaminhaoDoPedido = { id: number; placa: string; status: StatusCaminhao; transportadoraId: number | null; atual: boolean }
 export type Painel = {
   terminais: {
@@ -183,7 +194,7 @@ export type Painel = {
     previsaoAtracacao: string
     toneladasTotais: number
     toneladasFeitas: number
-    pedidos: { empresaId: number; empresa: string; tipo: string; toneladasNoNavio: number; toneladasFeitas: number; caminhoes: CaminhaoDoPedido[] }[]
+    pedidos: { empresaId: number; codigo: string | null; empresa: string; tipo: string; toneladasNoNavio: number; toneladasFeitas: number; caminhoes: CaminhaoDoPedido[] }[]
   }[]
 }
 
