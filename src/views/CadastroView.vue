@@ -1,17 +1,23 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { api } from '../api'
+import CadastroEquipe from './CadastroEquipe.vue'
 
 // Pedido de cadastro de uma entidade; o porto aprova e o login chega por email.
-type Tipo = 'cliente' | 'transportadora' | 'terminal' | 'triagem'
+type Tipo = 'cliente' | 'transportadora' | 'terminal' | 'triagem' | 'motorista' | 'operador'
 const TIPOS: { valor: Tipo; rotulo: string }[] = [
   { valor: 'cliente', rotulo: 'Cliente / empresa (dona da carga)' },
   { valor: 'transportadora', rotulo: 'Transportadora' },
   { valor: 'terminal', rotulo: 'Terminal' },
   { valor: 'triagem', rotulo: 'Pátio de triagem' },
+  { valor: 'motorista', rotulo: 'Motorista de uma transportadora (com código de convite)' },
+  { valor: 'operador', rotulo: 'Operador de uma transportadora (com código de convite)' },
 ]
 
-const tipo = ref<Tipo>('cliente')
+const rota = useRoute()
+const convite = typeof rota.query.convite === 'string' ? rota.query.convite : undefined
+const tipo = ref<Tipo>(rota.query.perfil === 'operador' ? 'operador' : convite ? 'motorista' : 'cliente')
 const comuns = reactive({ nome: '', documento: '', email: '', telefone: '' })
 const dados = reactive({ tipoCliente: 'exportador', cidade: '', rntrc: '', endereco: '', capacidadeDescargaPorHora: 10, vagasPatio: 40 })
 const erro = ref('')
@@ -24,7 +30,7 @@ const dadosDoTipo = () =>
     transportadora: { rntrc: dados.rntrc, cidade: dados.cidade },
     terminal: { endereco: dados.endereco, capacidadeDescargaPorHora: dados.capacidadeDescargaPorHora },
     triagem: { endereco: dados.endereco, vagasPatio: dados.vagasPatio },
-  })[tipo.value]
+  })[tipo.value as 'cliente']
 
 async function enviar() {
   erro.value = ''
@@ -47,13 +53,15 @@ async function enviar() {
       Pedido enviado. Quando o porto aprovar, você recebe o login e a senha no email <strong>{{ comuns.email }}</strong>.
       <br /><RouterLink to="/login">Ir para o login</RouterLink>
     </p>
+    <template v-else>
+    <label class="tipo">
+      Tipo de cadastro
+      <select v-model="tipo">
+        <option v-for="t in TIPOS" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
+      </select>
+    </label>
+    <CadastroEquipe v-if="tipo === 'motorista' || tipo === 'operador'" :key="tipo" :perfil="tipo" :convite="convite" />
     <form v-else @submit.prevent="enviar">
-      <label>
-        Tipo de cadastro
-        <select v-model="tipo">
-          <option v-for="t in TIPOS" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
-        </select>
-      </label>
       <label>Nome / razão social <input v-model="comuns.nome" required maxlength="120" /></label>
       <label>CNPJ <input v-model="comuns.documento" required maxlength="20" inputmode="numeric" /></label>
       <label>Email <input v-model="comuns.email" type="email" required /></label>
@@ -83,5 +91,14 @@ async function enviar() {
       <p v-if="erro" role="alert" class="erro">{{ erro }}</p>
       <button :disabled="enviando">{{ enviando ? 'Enviando…' : 'Enviar pedido' }}</button>
     </form>
+    </template>
   </main>
 </template>
+
+<style scoped>
+.tipo {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+</style>

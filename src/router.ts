@@ -14,6 +14,9 @@ export const router = createRouter({
     { path: '/admin', name: 'admin', component: () => import('./views/AdminView.vue'), meta: { perfis: ['admin'] } },
     { path: '/equipe', redirect: '/transportadora/motoristas' },
     { path: '/motorista', name: 'motorista', component: () => import('./views/motorista/MinhaViagemView.vue'), meta: { perfis: ['motorista'] } },
+    { path: '/motorista/viagens', name: 'motorista-viagens', component: () => import('./views/motorista/ViagensMotoristaView.vue'), meta: { perfis: ['motorista'] } },
+    { path: '/motorista/viagens/:id', name: 'motorista-carga', component: () => import('./views/motorista/CargaMotoristaView.vue'), meta: { perfis: ['motorista'] } },
+    { path: '/motorista/documentos', name: 'motorista-documentos', component: () => import('./views/motorista/DocumentosView.vue'), meta: { perfis: ['motorista'] } },
     { path: '/motorista/perfil', name: 'motorista-perfil', component: () => import('./views/motorista/PerfilMotoristaView.vue'), meta: { perfis: ['motorista'] } },
     { path: '/operador', name: 'operador', component: () => import('./views/transportadora/PainelOperadorView.vue'), meta: { perfis: ['operador', 'transportadora'] } },
     ...[
@@ -21,6 +24,8 @@ export const router = createRouter({
       { path: 'viagens', name: 'transp-viagens', component: () => import('./views/transportadora/ViagensView.vue') },
       { path: 'motoristas', name: 'transp-motoristas', component: () => import('./views/transportadora/MembrosView.vue'), props: { perfil: 'motorista' } },
       { path: 'operadores', name: 'transp-operadores', component: () => import('./views/transportadora/MembrosView.vue'), props: { perfil: 'operador' } },
+      { path: 'pedidos', name: 'transp-pedidos', component: () => import('./views/transportadora/PedidosView.vue') },
+      { path: 'pedidos/:id', name: 'transp-pedido', component: () => import('./views/transportadora/PedidoView.vue') },
       { path: 'agenda', name: 'transp-agenda', component: () => import('./views/transportadora/AgendaView.vue') },
       { path: 'avisos', name: 'transp-avisos', component: () => import('./views/transportadora/AvisosView.vue') },
       { path: 'relatorios', name: 'transp-relatorios', component: () => import('./views/transportadora/RelatoriosView.vue') },

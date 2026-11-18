@@ -25,11 +25,13 @@ const I = {
   operador: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0M17 4l3 3',
   caminhao: PERFIS[2].icone,
   agenda: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  pedido: 'M5 3h14v18H5zM9 7h6M9 11h6M9 15h4',
   relatorio: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6',
   cliente: PERFIS[1].icone,
 }
 const TRANSPORTADORA = [
     { para: '/transportadora', rotulo: 'Início', icone: I.inicio },
+    { para: '/transportadora/pedidos', rotulo: 'Pedidos', icone: I.pedido },
     { para: '/transportadora/viagens', rotulo: 'Importações e exportações', icone: I.navio },
     { para: '/transportadora/agenda', rotulo: 'Agenda', icone: I.agenda },
     { para: '/mapa', rotulo: 'Mapa', icone: I.mapa },
@@ -43,7 +45,9 @@ const LINKS: Record<string, { para: string; rotulo: string; icone: string }[]> =
   transportadora: TRANSPORTADORA,
   operador: [{ para: '/operador', rotulo: 'Painel', icone: I.inicio }, ...TRANSPORTADORA.slice(1)],
   motorista: [
-    { para: '/motorista', rotulo: 'Minha viagem', icone: I.caminhao },
+    { para: '/motorista', rotulo: 'Hoje', icone: I.inicio },
+    { para: '/motorista/viagens', rotulo: 'Viagens', icone: I.caminhao },
+    { para: '/motorista/documentos', rotulo: 'Documentos', icone: I.pedido },
     { para: '/mapa', rotulo: 'Mapa', icone: I.mapa },
   ],
 }
