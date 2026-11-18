@@ -75,6 +75,7 @@ export const router = createRouter({
         { path: 'cotas', component: cotas, props: { modo: 'terminal' } },
         { path: 'pedidos', component: pedidos, props: { soDoTerminal: true } },
         { path: 'validar', component: () => import('./views/terminal/ValidarPedidosView.vue'), meta: { perfis: ['terminal'] } },
+        { path: 'agenda', component: () => import('./views/terminal/AgendaTerminalView.vue'), meta: { perfis: ['terminal'] } },
       ],
     },
     // Cliente: acompanha o pedido pelo código (aberto, como um código de rastreio)

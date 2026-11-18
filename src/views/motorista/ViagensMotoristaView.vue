@@ -9,13 +9,29 @@ import { useAtualizar } from '../transportadora/atualizar'
 
 // Viagens do motorista em cartões: a de hoje (em andamento) e as próximas que o operador designou.
 type Hoje = { placa: string; status: StatusCaminhao; origem: string; cliente: string; saidaSugerida: string | null; janelaInicio: string | null; janelaFim: string | null; toneladas: number; navio: { nome: string; produto: string } | null } | null
+export type AgendaVolta = {
+  id: number
+  volta: number
+  janelaInicio: string
+  janelaFim: string
+  chegadaPrevista: string
+  saidaSugerida: string
+  distanciaKm: number
+  tempoMin: number
+  atrasoTransitoMin: number
+  provedor: string
+  codigoAcesso: string
+  fila: { posicao: number; total: number }
+  rota?: [number, number][]
+}
 export type CargaMotorista = {
   id: number
   placa: string
   toneladas: number // por volta
   voltas: number
   data: string | null
-  horarios: string[] // saída de cada volta
+  horarios: string[] // saída de cada volta (planejada pelo operador)
+  agenda: AgendaVolta[] // cada volta já calculada: rota, janela, saída, fila e código da guarita
   fila: { posicao: number; total: number } // ordem de saída entre os caminhões do pedido (por enquanto)
   pedido: { codigo: string | null; cliente: string; tipoOperacao: string; produto: string; origem: string; navio: string | null; prazo: string | null; terminal: string | null; horasPorVolta: number | null }
 }
@@ -62,7 +78,7 @@ const total = computed(() => dados.value.cargas.reduce((s, c) => s + c.toneladas
         <li v-for="c in dados.cargas" :key="c.id">
           <RouterLink :to="`/motorista/viagens/${c.id}`" class="cartao">
             <div class="cabeca">
-              <span class="data">{{ dataLonga(c.data) }}</span>
+              <span class="data">{{ dataLonga(c.agenda[0]?.saidaSugerida ?? c.data) }}</span>
               <span class="tp-selo neutro">{{ c.pedido.tipoOperacao === 'exportacao' ? 'Exportação' : 'Importação' }}</span>
             </div>
             <p class="titulo">{{ c.pedido.origem }} → porto</p>
@@ -70,7 +86,7 @@ const total = computed(() => dados.value.cargas.reduce((s, c) => s + c.toneladas
             <dl class="mini claro">
               <div><dt>Caminhão</dt><dd class="tp-mono">{{ c.placa || 'a definir' }}</dd></div>
               <div><dt>Carga</dt><dd class="tp-num">{{ c.toneladas }} t{{ c.voltas > 1 ? ` × ${c.voltas} voltas` : '' }}</dd></div>
-              <div><dt>Fila</dt><dd class="tp-num">{{ c.fila.posicao }}º de {{ c.fila.total }}</dd></div>
+              <div><dt>Fila</dt><dd class="tp-num">{{ c.agenda[0] ? `${c.agenda[0].fila.posicao}º no terminal` : 'a calcular' }}</dd></div>
             </dl>
           </RouterLink>
         </li>
