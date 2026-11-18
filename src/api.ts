@@ -276,7 +276,6 @@ export type DadosMembro = {
   funcao?: string
   turno?: string
 }
-export type PedidoEquipe = { id: number; perfil: 'motorista' | 'operador'; nome: string; email: string; dados: DadosMembro; criadoEm: string }
 export type Pedido = {
   id: number
   codigo: string

@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import { api, type Viagem, type Viagens } from '../../api'
-import { hora } from '../../status'
 import PaginaTransp from './PaginaTransp.vue'
-import SeloStatus from './SeloStatus.vue'
 import { useAtualizar } from './atualizar'
 
 // Clientes: as empresas donas da carga que a transportadora atende hoje, com viagens e toneladas de cada uma.
@@ -37,7 +36,6 @@ const clientes = computed(() => {
     })
     .sort((a, b) => b.toneladas - a.toneladas)
 })
-const aberto = ref<number | null>(null)
 </script>
 
 <template>
@@ -47,7 +45,8 @@ const aberto = ref<number | null>(null)
     <p v-else-if="!clientes.length" class="tp-vazio">Nenhum cliente com viagens hoje.</p>
 
     <ul class="tp-grade g2 cartoes">
-      <li v-for="c in clientes" :key="c.id" class="tp-cartao">
+      <li v-for="c in clientes" :key="c.id">
+        <RouterLink :to="`/transportadora/clientes/${c.id}`" class="tp-cartao cartao" :aria-label="`Ver ${c.nome}`">
         <div class="cabeca">
           <h2>{{ c.nome }}</h2>
           <span class="tp-selo neutro">{{ c.tipo }} · {{ c.cidade }}</span>
@@ -68,31 +67,30 @@ const aberto = ref<number | null>(null)
           </span>
         </div>
         <p class="tp-nota">Navios: {{ c.navios.join(', ') || '—' }}</p>
-        <button type="button" class="tp-link" :aria-expanded="aberto === c.id" @click="aberto = aberto === c.id ? null : c.id">
-          {{ aberto === c.id ? 'Esconder viagens' : `Ver as ${c.viagens.length} viagens` }}
-        </button>
-        <div v-if="aberto === c.id" class="tp-tabela">
-          <table>
-            <thead>
-              <tr><th>Placa</th><th>Status</th><th>Motorista</th><th>Saída</th><th>Janela</th></tr>
-            </thead>
-            <tbody>
-              <tr v-for="v in c.viagens" :key="v.id">
-                <td class="tp-mono">{{ v.placa }}</td>
-                <td><SeloStatus :status="v.status" /></td>
-                <td :class="{ 'tp-fraco': !v.motoristaId }">{{ v.motoristaId ? v.motorista : 'Sem motorista' }}</td>
-                <td class="tp-num">{{ hora(v.saidaSugerida) }}</td>
-                <td class="tp-num">{{ v.janelaInicio ? `${hora(v.janelaInicio)}–${hora(v.janelaFim)}` : '—' }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <span class="ver">Ver cliente →</span>
+        </RouterLink>
       </li>
     </ul>
   </PaginaTransp>
 </template>
 
 <style scoped>
+.cartao {
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+.cartao:hover,
+.cartao:focus-visible {
+  border-color: var(--color-tinta);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+  transform: translateY(-2px);
+}
+.ver {
+  justify-self: end;
+  font-weight: 500;
+}
 .cartoes {
   margin: 0;
   padding: 0;

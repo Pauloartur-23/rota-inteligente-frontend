@@ -1,24 +1,18 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
 import { api } from '../api'
-import CadastroEquipe from './CadastroEquipe.vue'
 import SeletorLocal from '../components/SeletorLocal.vue'
 
 // Pedido de cadastro de uma entidade; o porto aprova e o login chega por email.
-type Tipo = 'cliente' | 'transportadora' | 'terminal' | 'triagem' | 'motorista' | 'operador'
+type Tipo = 'cliente' | 'transportadora' | 'terminal' | 'triagem'
 const TIPOS: { valor: Tipo; rotulo: string }[] = [
   { valor: 'cliente', rotulo: 'Cliente / empresa (dona da carga)' },
   { valor: 'transportadora', rotulo: 'Transportadora' },
   { valor: 'terminal', rotulo: 'Terminal' },
   { valor: 'triagem', rotulo: 'Pátio de triagem' },
-  { valor: 'motorista', rotulo: 'Motorista de uma transportadora (com código de convite)' },
-  { valor: 'operador', rotulo: 'Operador de uma transportadora (com código de convite)' },
 ]
 
-const rota = useRoute()
-const convite = typeof rota.query.convite === 'string' ? rota.query.convite : undefined
-const tipo = ref<Tipo>(rota.query.perfil === 'operador' ? 'operador' : convite ? 'motorista' : 'cliente')
+const tipo = ref<Tipo>('cliente')
 const comuns = reactive({ nome: '', documento: '', email: '', telefone: '' })
 const dados = reactive({ tipoCliente: 'exportador', cidade: '', rntrc: '', endereco: '', capacidadeDescargaPorHora: 10, vagasPatio: 40 })
 // Ponto no mapa: obrigatório (vira o ícone no mapa da operação e a base das rotas)
@@ -69,8 +63,7 @@ async function enviar() {
         <option v-for="t in TIPOS" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
       </select>
     </label>
-    <CadastroEquipe v-if="tipo === 'motorista' || tipo === 'operador'" :key="tipo" :perfil="tipo" :convite="convite" />
-    <form v-else @submit.prevent="enviar">
+    <form @submit.prevent="enviar">
       <label>Nome / razão social <input v-model="comuns.nome" required maxlength="120" /></label>
       <label>CNPJ <input v-model="comuns.documento" required maxlength="20" inputmode="numeric" /></label>
       <label>Email <input v-model="comuns.email" type="email" required /></label>

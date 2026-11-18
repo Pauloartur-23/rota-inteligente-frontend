@@ -42,7 +42,6 @@ const TRANSPORTADORA = [
     { para: '/transportadora/clientes', rotulo: 'Clientes', icone: I.cliente },
     { para: '/transportadora/motoristas', rotulo: 'Motoristas', icone: I.motorista },
     { para: '/transportadora/operadores', rotulo: 'Operadores', icone: I.operador },
-    { para: '/transportadora/relatorios', rotulo: 'Relatórios', icone: I.relatorio },
 ]
 const LINKS: Record<string, { para: string; rotulo: string; icone: string }[]> = {
   transportadora: TRANSPORTADORA,
@@ -59,8 +58,6 @@ const links = computed(() => LINKS[sessao.usuario?.perfil ?? ''] ?? null)
 // Menu da bolinha de usuário: Perfil, Configurações e Sair
 const menuAberto = ref(false)
 const conta = ref<HTMLElement>()
-const PERFIL: Record<string, string> = { transportadora: '/transportadora/perfil', operador: '/transportadora/perfil', motorista: '/motorista/perfil' }
-const linkPerfil = computed(() => PERFIL[sessao.usuario?.perfil ?? ''] ?? '/conta')
 const iniciais = computed(() =>
   (sessao.usuario?.nome ?? '')
     .split(' ')
@@ -202,11 +199,7 @@ onMounted(async () => {
                 <span>{{ ROTULO_PERFIL[sessao.usuario.perfil] ?? sessao.usuario.perfil }}<template v-if="sessao.usuario.organizacao && sessao.usuario.organizacao.nome !== sessao.usuario.nome"> · {{ sessao.usuario.organizacao.nome }}</template></span>
               </div>
             </div>
-            <RouterLink role="menuitem" :to="linkPerfil" class="item-menu">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20a7 7 0 0 1 14 0" /></svg>
-              Perfil
-            </RouterLink>
-            <RouterLink role="menuitem" to="/configuracoes" class="item-menu">
+            <RouterLink role="menuitem" to="/conta" class="item-menu">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>
               Configurações
             </RouterLink>

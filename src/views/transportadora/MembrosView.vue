@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { type Atividade, api, type Membro, type PedidoEquipe, type SituacaoMotorista } from '../../api'
+import { type Atividade, api, type Membro, type SituacaoMotorista } from '../../api'
 import { STATUS } from '../../status'
 import { podeGerir, useSessao } from '../../stores/sessao'
 import Janela from './Janela.vue'
@@ -9,8 +9,8 @@ import { useAtualizar } from './atualizar'
 import { baixarModelo, COLUNAS, lerPlanilha } from './planilha'
 import { cpfFormatado, vencimento } from './vencimento'
 
-// Motoristas ou operadores: lista com busca, cadastro um a um ou por planilha, convite para
-// autocadastro (com aprovação), reenviar acesso e apagar. O operador só vê.
+// Motoristas ou operadores: lista com busca, cadastro um a um ou por planilha, reenviar acesso e apagar.
+// O operador só vê.
 const props = defineProps<{ perfil: Membro['perfil'] }>()
 const nomes = { motorista: ['Motoristas', 'motorista'], operador: ['Operadores', 'operador'] } as const
 const titulo = computed(() => nomes[props.perfil][0])
@@ -20,14 +20,13 @@ const gere = computed(() => podeGerir(sessao.usuario))
 
 const { dados, erro: erroLista, carregando, atualizar } = useAtualizar(
   async () => {
-    const [equipe, atividades, pedidos] = await Promise.all([
+    const [equipe, atividades] = await Promise.all([
       api.get<Membro[]>('/transportadora/equipe'),
       props.perfil === 'operador' ? api.get<Atividade[]>('/transportadora/atividades') : Promise.resolve([] as Atividade[]),
-      podeGerir(sessao.usuario) ? api.get<PedidoEquipe[]>('/transportadora/pedidos-equipe') : Promise.resolve([] as PedidoEquipe[]),
     ])
-    return { equipe, atividades, pedidos }
+    return { equipe, atividades }
   },
-  { equipe: [] as Membro[], atividades: [] as Atividade[], pedidos: [] as PedidoEquipe[] },
+  { equipe: [] as Membro[], atividades: [] as Atividade[] },
 )
 const busca = ref('')
 const lista = computed(() => {
@@ -35,7 +34,6 @@ const lista = computed(() => {
   return dados.value.equipe.filter((m) => m.perfil === props.perfil && (!q || [m.nome, m.email, m.dados.cpf, m.dados.cnh].some((s) => s?.toLowerCase().includes(q))))
 })
 const total = computed(() => dados.value.equipe.filter((m) => m.perfil === props.perfil).length)
-const pedidos = computed(() => dados.value.pedidos.filter((p) => p.perfil === props.perfil))
 
 const SITUACAO: Record<SituacaoMotorista, { rotulo: string; classe: string }> = {
   livre: { rotulo: 'Livre', classe: 'origem' },
@@ -123,26 +121,6 @@ const importar = () =>
   }, 'Importação terminada.')
 watch(importando, (v) => !v && ((linhas.value = []), (resultado.value = null), (arquivo.value = '')))
 
-// Convite e pedidos de entrada
-const convidando = ref(false)
-const codigo = ref('')
-const linkConvite = computed(() => `${location.origin}/cadastro?convite=${codigo.value}&perfil=${props.perfil}`)
-const copiado = ref(false)
-async function abrirConvite() {
-  convidando.value = true
-  codigo.value = (await api.get<{ codigo: string }>('/transportadora/convite')).codigo
-}
-async function novoConvite() {
-  if (!confirm('Gerar um código novo? O código atual deixa de funcionar.')) return
-  codigo.value = (await api.post<{ codigo: string }>('/transportadora/convite/novo')).codigo
-}
-async function copiar() {
-  await navigator.clipboard.writeText(linkConvite.value).catch(() => {})
-  copiado.value = true
-  setTimeout(() => (copiado.value = false), 2000)
-}
-const aprovar = (p: PedidoEquipe) => acao(() => api.post(`/transportadora/pedidos-equipe/${p.id}/aprovar`), `${p.nome} aprovado. Login e senha enviados para ${p.email}.`)
-const recusar = (p: PedidoEquipe) => confirm(`Recusar o pedido de ${p.nome}?`) && acao(() => api.post(`/transportadora/pedidos-equipe/${p.id}/recusar`), `Pedido de ${p.nome} recusado.`)
 
 // Detalhes, reenviar e apagar
 const aberto = ref<Membro | null>(null)
@@ -160,10 +138,9 @@ const iniciais = (n: string) => n.split(' ').filter(Boolean).slice(0, 2).map((p)
 <template>
   <PaginaTransp
     :titulo="titulo"
-    :sub="gere ? `${total} cadastrados · o acesso de cada um chega por email` : 'Você está como operador: pode ver a equipe, mas só a transportadora cadastra, importa, aprova ou apaga.'"
+    :sub="gere ? `${total} cadastrados · o acesso de cada um chega por email` : 'Você está como operador: pode ver a equipe, mas só a transportadora cadastra, importa ou apaga.'"
   >
     <template v-if="gere" #acoes>
-      <button type="button" class="tp-botao" @click="abrirConvite">Convidar</button>
       <button type="button" class="tp-botao" @click="importando = true">Importar planilha</button>
       <button type="button" class="tp-botao" @click="cadastrando = true">+ Cadastrar {{ singular }}</button>
     </template>
@@ -174,27 +151,6 @@ const iniciais = (n: string) => n.split(' ').filter(Boolean).slice(0, 2).map((p)
     <dl class="tp-grade metricas">
       <div v-for="r in resumo" :key="r.rotulo" class="tp-metrica" :class="{ destaque: r.destaque }"><dt>{{ r.rotulo }}</dt><dd>{{ r.valor }}</dd></div>
     </dl>
-
-    <section v-if="gere && pedidos.length" class="tp-cartao pedidos" aria-labelledby="t-ped">
-      <h2 id="t-ped">Pedidos de entrada <small>{{ pedidos.length }} esperando aprovação</small></h2>
-      <ul class="tp-lista">
-        <li v-for="p in pedidos" :key="p.id" class="linha">
-          <span class="avatar claro" aria-hidden="true">{{ iniciais(p.nome) }}</span>
-          <div class="quem">
-            <strong>{{ p.nome }}</strong>
-            <span class="tp-nota">
-              {{ p.email }} · CPF {{ cpfFormatado(p.dados.cpf) }}
-              <template v-if="p.perfil === 'motorista'"> · CNH {{ p.dados.cnhCategoria }}</template>
-              <template v-else> · {{ p.dados.funcao }}</template>
-            </span>
-          </div>
-          <div class="botoes">
-            <button type="button" class="tp-botao peq" :disabled="ocupado" @click="aprovar(p)">Aprovar</button>
-            <button type="button" class="tp-botao peq" :disabled="ocupado" @click="recusar(p)">Recusar</button>
-          </div>
-        </li>
-      </ul>
-    </section>
 
     <section class="tp-secao" :aria-label="`${titulo} cadastrados`">
       <form class="tp-form" role="search" @submit.prevent>
@@ -239,7 +195,7 @@ const iniciais = (n: string) => n.split(' ').filter(Boolean).slice(0, 2).map((p)
         <ul class="tp-lista">
           <li><strong>Abre os pedidos</strong> dos clientes pelo código e divide a carga em caminhões e motoristas</li>
           <li><strong>Atribui e troca</strong> o motorista de cada viagem e manda avisos</li>
-          <li><strong>Não pode</strong> cadastrar, importar, aprovar ou apagar ninguém, nem mudar o perfil ou a frota</li>
+          <li><strong>Não pode</strong> cadastrar, importar ou apagar ninguém, nem mudar a frota</li>
         </ul>
       </section>
       <section class="tp-cartao" aria-labelledby="t-ativ">
@@ -361,17 +317,6 @@ const iniciais = (n: string) => n.split(' ').filter(Boolean).slice(0, 2).map((p)
       </div>
     </Janela>
 
-    <!-- Convite -->
-    <Janela v-model="convidando" titulo="Convidar para a equipe" :sub="`O ${singular} se cadastra pelo site com este código e você aprova aqui.`">
-      <div class="convite">
-        <p class="codigo tp-mono">{{ codigo || '…' }}</p>
-        <p class="tp-nota link">{{ linkConvite }}</p>
-        <div class="tp-acoes">
-          <button type="button" class="tp-botao" @click="copiar">{{ copiado ? 'Link copiado' : 'Copiar link' }}</button>
-          <button type="button" class="tp-botao" @click="novoConvite">Gerar outro código</button>
-        </div>
-      </div>
-    </Janela>
   </PaginaTransp>
 </template>
 
@@ -510,23 +455,5 @@ const iniciais = (n: string) => n.split(' ').filter(Boolean).slice(0, 2).map((p)
 .erros {
   margin: 8px 0 0;
   padding-left: 18px;
-}
-.convite {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  text-align: center;
-}
-.codigo {
-  margin: 0;
-  padding: 16px 28px;
-  border-radius: 16px;
-  background: var(--color-fundo-2);
-  font-size: 34px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-}
-.link {
-  word-break: break-all;
 }
 </style>

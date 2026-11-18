@@ -46,7 +46,6 @@ export const router = createRouter({
     { path: '/motorista/viagens', name: 'motorista-viagens', component: () => import('./views/motorista/ViagensMotoristaView.vue'), meta: { perfis: ['motorista'] } },
     { path: '/motorista/viagens/:id', name: 'motorista-carga', component: () => import('./views/motorista/CargaMotoristaView.vue'), meta: { perfis: ['motorista'] } },
     { path: '/motorista/documentos', name: 'motorista-documentos', component: () => import('./views/motorista/DocumentosView.vue'), meta: { perfis: ['motorista'] } },
-    { path: '/motorista/perfil', name: 'motorista-perfil', component: () => import('./views/motorista/PerfilMotoristaView.vue'), meta: { perfis: ['motorista'] } },
     { path: '/operador', name: 'operador', component: () => import('./views/transportadora/PainelOperadorView.vue'), meta: { perfis: ['operador', 'transportadora'] } },
     ...[
       { path: '', name: 'transp-inicio', component: () => import('./views/transportadora/InicioView.vue') },
@@ -57,10 +56,9 @@ export const router = createRouter({
       { path: 'pedidos/:id', name: 'transp-pedido', component: () => import('./views/transportadora/PedidoView.vue') },
       { path: 'agenda', name: 'transp-agenda', component: () => import('./views/transportadora/AgendaView.vue') },
       { path: 'avisos', name: 'transp-avisos', component: () => import('./views/transportadora/AvisosView.vue') },
-      { path: 'relatorios', name: 'transp-relatorios', component: () => import('./views/transportadora/RelatoriosView.vue') },
       { path: 'transportes', name: 'transp-transportes', component: () => import('./views/transportadora/TransportesView.vue') },
       { path: 'clientes', name: 'transp-clientes', component: () => import('./views/transportadora/ClientesView.vue') },
-      { path: 'perfil', name: 'transp-perfil', component: () => import('./views/transportadora/PerfilView.vue') },
+      { path: 'clientes/:id', name: 'transp-cliente', component: () => import('./views/transportadora/ClienteView.vue') },
     ].map((r) => ({ ...r, path: `/transportadora${r.path && '/' + r.path}`, meta: { perfis: ['transportadora', 'operador'] } })),
     { path: '/admin', redirect: '/porto/cadastros' },
     {
