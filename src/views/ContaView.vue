@@ -3,6 +3,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
+import Icone from '../components/Icone.vue'
 import { ICONES } from '../marcadores'
 import { useSessao } from '../stores/sessao'
 
@@ -31,18 +32,18 @@ const iniciais = computed(() =>
 // Atalhos de cada perfil (o que essa pessoa abre todo dia)
 const ATALHOS: Record<string, { to: string; rotulo: string; texto: string; icone: string }[]> = {
   admin: [
-    { to: '/porto', rotulo: 'Fila no mapa', texto: 'Todos os caminhões, com filtros', icone: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14' },
-    { to: '/porto/cadastros', rotulo: 'Aprovar cadastros', texto: 'Terminais, triagens e transportadoras', icone: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 11l2 2 4-4' },
-    { to: '/porto/locais', rotulo: 'Locais e rotas', texto: 'Pontos no mapa e simular trajeto', icone: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' },
-    { to: '/porto/cotas', rotulo: 'Cotas dos terminais', texto: 'Quanto cada terminal recebe por dia', icone: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
+    { to: '/porto', rotulo: 'Fila no mapa', texto: 'Todos os caminhões, com filtros', icone: 'map' },
+    { to: '/porto/cadastros', rotulo: 'Aprovar cadastros', texto: 'Terminais, triagens e transportadoras', icone: 'user-check' },
+    { to: '/porto/locais', rotulo: 'Locais e rotas', texto: 'Pontos no mapa e simular trajeto', icone: 'marker' },
+    { to: '/porto/cotas', rotulo: 'Cotas dos terminais', texto: 'Quanto cada terminal recebe por dia', icone: 'chart-histogram' },
   ],
   terminal: [
-    { to: '/terminal', rotulo: 'Fila do terminal', texto: 'Os caminhões que vêm para cá', icone: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14' },
-    { to: '/terminal/cotas', rotulo: 'Cotas e imprevistos', texto: 'Dividir cotas, pausar e retomar', icone: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
+    { to: '/terminal', rotulo: 'Fila do terminal', texto: 'Os caminhões que vêm para cá', icone: 'map' },
+    { to: '/terminal/cotas', rotulo: 'Cotas e imprevistos', texto: 'Dividir cotas, pausar e retomar', icone: 'chart-histogram' },
   ],
-  transportadora: [{ to: '/transportadora', rotulo: 'Área da transportadora', texto: 'Viagens, pedidos e equipe', icone: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0' }],
+  transportadora: [{ to: '/transportadora', rotulo: 'Área da transportadora', texto: 'Viagens, pedidos e equipe', icone: 'users' }],
 }
-const atalhos = computed(() => [...(ATALHOS[u.value?.perfil ?? ''] ?? []), { to: '/mapa', rotulo: 'Mapa da operação', texto: 'A operação ao vivo', icone: ICONES.porto }])
+const atalhos = computed(() => ATALHOS[u.value?.perfil ?? ''] ?? [])
 
 // ---------- Dados ----------
 const nome = ref('')
@@ -136,9 +137,7 @@ async function sair() {
           <img v-if="u.foto" :src="u.foto" alt="Sua foto de perfil" class="size-24 rounded-full object-cover" />
           <span v-else class="grid size-24 shrink-0 place-items-center rounded-full bg-tinta text-[30px] font-bold text-white" aria-hidden="true">{{ iniciais }}</span>
           <button type="button" class="trocar" :aria-label="u.foto ? 'Trocar a foto de perfil' : 'Pôr uma foto de perfil'" @click="entradaFoto?.click()">
-            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-2">
-              <path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" stroke-linejoin="round" />
-            </svg>
+            <Icone nome="camera" class="text-[16px]" />
           </button>
           <input ref="entradaFoto" type="file" accept="image/*" class="sr-only" tabindex="-1" @change="escolherFoto" />
         </div>
@@ -157,9 +156,7 @@ async function sair() {
           </p>
         </div>
         <button class="botao-2" @click="sair">
-          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
-            <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
+          <Icone nome="sign-out-alt" class="text-[16px]" />
           Sair
         </button>
       </header>
@@ -170,9 +167,7 @@ async function sair() {
         <div class="grid gap-3 sm:grid-cols-2">
           <RouterLink v-for="a in atalhos" :key="a.to" :to="a.to" class="flex items-center gap-3 rounded-xl bg-fundo-2 p-4 transition-colors hover:bg-fundo-3">
             <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-fundo">
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
-                <path :d="a.icone" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+              <Icone :nome="a.icone" class="text-[20px]" />
             </span>
             <span class="min-w-0">
               <span class="block font-medium">{{ a.rotulo }}</span>

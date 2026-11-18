@@ -7,16 +7,21 @@ const fila = () => import('./views/porto/FilaView.vue')
 const pedidos = () => import('./views/porto/PedidosView.vue')
 const cotas = () => import('./views/porto/CotasView.vue')
 
+// `site`: páginas públicas com a nav do site (estilo Apple); o resto é o app, com a barra superior do app.
 // Porto é do admin; Terminal é do usuário do terminal (o admin também entra, escolhendo o terminal).
 // Cada conta (meta.conta) tem as próprias abas na barra de cima (NavSuperior: ABAS_DA_CONTA); a 1ª página leva o nome da conta.
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/mapa' },
-    { path: '/mapa', name: 'mapa', component: () => import('./views/MapaView.vue') },
-    { path: '/login', name: 'login', component: () => import('./views/LoginView.vue') },
-    { path: '/cadastro', name: 'cadastro', component: () => import('./views/LoginView.vue') },
-    { path: '/esqueci-senha', name: 'esqueci', component: () => import('./views/LoginView.vue') },
+    { path: '/', name: 'inicio', component: () => import('./views/LandingView.vue'), meta: { site: true, titulo: 'Visão geral' } },
+    { path: '/problema', name: 'problema', component: () => import('./views/ProblemaView.vue'), meta: { site: true, titulo: 'O problema' } },
+    { path: '/como-funciona', name: 'como-funciona', component: () => import('./views/ComoFuncionaView.vue'), meta: { site: true, titulo: 'Como funciona' } },
+    { path: '/perfis', name: 'perfis', component: () => import('./views/PerfisView.vue'), meta: { site: true, titulo: 'Para quem' } },
+    { path: '/transparencia', name: 'transparencia', component: () => import('./views/TransparenciaView.vue'), meta: { site: true, titulo: 'Transparência' } },
+    { path: '/mapa', redirect: '/login' }, // o mapa avulso deixou de existir: cada conta tem o seu
+    { path: '/login', name: 'login', component: () => import('./views/LoginView.vue'), meta: { semNav: true } },
+    { path: '/cadastro', name: 'cadastro', component: () => import('./views/LoginView.vue'), meta: { semNav: true } },
+    { path: '/esqueci-senha', name: 'esqueci', component: () => import('./views/LoginView.vue'), meta: { semNav: true } },
     { path: '/conta', name: 'conta', component: () => import('./views/ContaView.vue'), meta: { perfis: [] } },
     { path: '/configuracoes', redirect: '/conta' },
     { path: '/equipe', redirect: '/transportadora/motoristas' },
@@ -82,6 +87,7 @@ export const router = createRouter({
     { path: '/triagem/pedidos', name: 'triagem-pedidos', component: () => import('./views/triagem/PedidosTriagemView.vue'), meta: { perfis: ['triagem'], conta: 'triagem' } },
     { path: '/triagem/vagas', name: 'triagem-vagas', component: () => import('./views/TriagemView.vue'), meta: { perfis: ['triagem', 'admin'], conta: 'triagem', secao: 'vagas' } },
   ],
+  scrollBehavior: (to) => (to.hash ? { el: to.hash, top: 56, behavior: 'smooth' } : { top: 0 }),
 })
 
 // Páginas com meta.perfis exigem login (lista vazia = qualquer perfil). O backend confere de novo.

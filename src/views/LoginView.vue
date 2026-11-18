@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icone from '../components/Icone.vue'
 // Login e cadastro na mesma tela: metade é um painel preto com uma frase, a outra metade é o formulário.
 // Ao trocar, o painel cresce até cobrir a tela e desliza para o outro lado, revelando o outro formulário.
 import gsap from 'gsap'
@@ -6,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
 import { inicioDo, useSessao } from '../stores/sessao'
+import Botao from '../components/Botao.vue'
 import CadastroView from './CadastroView.vue'
 
 const sessao = useSessao()
@@ -20,20 +22,30 @@ const FRASES = {
   esqueci: { titulo: 'Acontece com todo mundo.', texto: 'Digite o email da sua conta e mandamos uma senha nova para ele em instantes.' },
   cadastro: { titulo: 'Entre para a operação do porto.', texto: 'Peça o cadastro da sua empresa. O porto confere os dados e o login chega no seu email.' },
 }
-const frase = computed(() => FRASES[modo.value])
+// Depois do login o painel cobre a tela e diz para onde a pessoa está indo
+const chegando = ref('')
+const ROTULO_PERFIL: Record<string, string> = {
+  admin: 'o Porto', terminal: 'o Terminal', triagem: 'a Triagem', cliente: 'a área do Cliente',
+  transportadora: 'a Transportadora', operador: 'o painel do Operador', motorista: 'a área do Motorista',
+}
+const frase = computed(() => (chegando.value ? { titulo: 'Tudo certo.', texto: `Abrindo ${chegando.value}…` } : FRASES[modo.value]))
+const conteudo = ref<HTMLElement>()
 
 // ---------- Painel animado ----------
 const painel = ref<HTMLElement>()
 const largo = window.matchMedia('(min-width: 768px)')
 const semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)')
-const lugar = (m: Modo) => ({ left: m === 'login' ? '0%' : '50%', width: '50%' })
+// Encostado nas bordas da tela; só o canto virado para o formulário é arredondado
+const RAIO = 40
+const lugar = (m: Modo) => ({ left: m === 'login' ? '0%' : '50%', width: '50%', borderRadius: m === 'login' ? `0px ${RAIO}px ${RAIO}px 0px` : `${RAIO}px 0px 0px ${RAIO}px` })
+const COBRE = { left: '0%', width: '100%', borderRadius: '0px 0px 0px 0px' }
 let tl: gsap.core.Timeline | null = null
 
 function posicionar() {
   if (!painel.value) return
   tl?.kill()
   if (largo.matches) gsap.set(painel.value, lugar(modo.value))
-  else gsap.set(painel.value, { clearProps: 'left,width' }) // celular: o painel vira uma faixa em cima (CSS)
+  else gsap.set(painel.value, { clearProps: 'left,width,borderRadius' }) // celular: o painel vira uma faixa em cima (CSS)
 }
 onMounted(() => {
   posicionar()
@@ -56,7 +68,7 @@ watch(
     tl?.kill()
     tl = gsap
       .timeline()
-      .to(painel.value, { left: '0%', width: '100%', duration: 0.45, ease: 'power3.in' }) // cresce e cobre a tela
+      .to(painel.value, { ...COBRE, duration: 0.45, ease: 'power3.in' }) // cresce e cobre a tela
       .call(() => {
         modo.value = alvo
       })
@@ -92,20 +104,33 @@ async function entrar() {
   try {
     const u = await sessao.entrar(email.value, senha.value)
     const volta = typeof rota.query.volta === 'string' && rota.query.volta.startsWith('/') ? rota.query.volta : null
+    await animarEntrada(ROTULO_PERFIL[u.perfil] ?? 'a sua conta')
     router.push(volta ?? inicioDo(u.perfil))
   } catch (e) {
     erro.value = (e as Error).message
-  } finally {
     enviando.value = false
   }
+}
+
+function animarEntrada(rotulo: string) {
+  if (!painel.value || !conteudo.value || !largo.matches || semMovimento.matches) return Promise.resolve()
+  tl?.kill()
+  return new Promise<void>((pronto) => {
+    tl = gsap
+      .timeline({ onComplete: pronto })
+      .to(painel.value!, { ...COBRE, duration: 0.5, ease: 'power3.inOut' })
+      .call(() => (chegando.value = rotulo))
+      .from(conteudo.value!, { autoAlpha: 0, y: 14, duration: 0.35, ease: 'power2.out', immediateRender: false })
+      .to({}, { duration: 0.6 }) // segura a frase um instante antes de abrir a página
+  })
 }
 </script>
 
 <template>
   <main class="acesso">
     <aside ref="painel" class="painel" aria-live="polite">
-      <div class="painel-conteudo">
-        <svg class="marca" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h2l2-8h10l2 8h2M7 17a2 2 0 1 0 4 0M13 17a2 2 0 1 0 4 0M9 5h6" /></svg>
+      <div ref="conteudo" class="painel-conteudo">
+        <RouterLink to="/" class="marca" aria-label="Porto, início do site"><img src="/logo.png" alt="" /></RouterLink>
         <h2>{{ frase.titulo }}</h2>
         <p>{{ frase.texto }}</p>
       </div>
@@ -115,15 +140,15 @@ async function entrar() {
       <div v-if="pedido === 'enviado'" class="caixa" role="status">
         <h1 id="t-esqueci">Confira seu email</h1>
         <p class="sub">Se <strong>{{ email }}</strong> tiver acesso, uma senha nova chega em instantes. A senha antiga deixa de valer.</p>
-        <RouterLink to="/login" class="tp-botao cheio">Voltar ao login</RouterLink>
+        <Botao to="/login" texto="Voltar ao login" class="cheio" />
       </div>
       <form v-else class="caixa" @submit.prevent="pedirSenha">
         <h1 id="t-esqueci">Esqueci minha senha</h1>
         <p class="sub">Digite o email da sua conta. Mandamos uma senha nova para ele; depois você pode trocá-la em Configurações.</p>
         <label class="tp-campo">Email <input v-model="email" type="email" autocomplete="username" required /></label>
         <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
-        <button class="tp-botao cheio" :disabled="pedido === 'enviando'">{{ pedido === 'enviando' ? 'Enviando…' : 'Mandar senha nova' }}</button>
-        <p class="troca"><RouterLink to="/login" class="tp-link">← Voltar ao login</RouterLink></p>
+        <Botao class="cheio" :texto="pedido === 'enviando' ? 'Enviando…' : 'Mandar senha nova'" :disabled="pedido === 'enviando'" />
+        <p class="troca"><RouterLink to="/login" class="tp-link"><Icone nome="arrow-small-left" class="align-middle" /> Voltar ao login</RouterLink></p>
       </form>
     </section>
 
@@ -141,7 +166,7 @@ async function entrar() {
         </label>
         <RouterLink to="/esqueci-senha" class="tp-link esqueceu">Esqueci minha senha</RouterLink>
         <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
-        <button class="tp-botao cheio" :disabled="enviando">{{ enviando ? 'Entrando…' : 'Entrar' }}</button>
+        <Botao class="cheio" :texto="enviando ? 'Entrando…' : 'Entrar'" :disabled="enviando" />
         <p class="troca">Ainda não tem acesso? <RouterLink to="/cadastro" class="tp-link">Pedir cadastro</RouterLink></p>
       </form>
     </section>
@@ -172,6 +197,7 @@ async function entrar() {
   place-items: center;
   padding: 48px;
   overflow: hidden;
+  border-radius: 0 40px 40px 0; /* o gsap troca o lado quando o painel muda de lugar */
   background: radial-gradient(120% 90% at 20% 0%, #2a2a2a 0%, #000 60%);
   color: #fff;
 }
@@ -179,14 +205,17 @@ async function entrar() {
   width: min(100%, 420px);
 }
 .marca {
-  width: 44px;
-  height: 44px;
+  display: block;
+  width: 52px;
+  height: 52px;
   margin-bottom: 28px;
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+}
+/* a logo é preta em fundo branco: invertida e em "screen" vira só o desenho branco sobre o painel */
+.marca img {
+  width: 100%;
+  height: 100%;
+  filter: invert(1);
+  mix-blend-mode: screen;
 }
 .painel h2 {
   margin: 0 0 14px;
@@ -287,10 +316,11 @@ h1 {
     grid-row: 1;
     width: auto;
     padding: 28px 20px;
+    border-radius: 0 0 28px 28px;
   }
   .marca {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     margin-bottom: 14px;
   }
   .painel h2 {

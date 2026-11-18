@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icone from '../../components/Icone.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api, type Pedido, type Viagem, type Viagens } from '../../api'
@@ -38,7 +39,7 @@ const pctPedido = (p: Pedido) => Math.min(100, Math.round((p.dividido / p.tonela
 
 <template>
   <PaginaTransp :titulo="c?.cliente ?? 'Cliente'">
-    <template #sub><RouterLink to="/transportadora/clientes" class="tp-link">← Todos os clientes</RouterLink></template>
+    <template #sub><RouterLink to="/transportadora/clientes" class="tp-link"><Icone nome="arrow-small-left" class="align-middle" /> Todos os clientes</RouterLink></template>
     <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
     <p v-else-if="carregando" class="tp-nota">Carregando…</p>
     <p v-else-if="!c" class="tp-vazio">Este cliente não tem viagens com a transportadora hoje.</p>

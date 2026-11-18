@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icone from './Icone.vue'
 // Estado da fila no mapa (Porto vê todos; Terminal vê só os caminhões dele). Filtros: transportadora,
 // primeiros N da fila, etapa e placa. Só os caminhões filtrados aparecem no mapa e na lista.
 import { AmbientLight, DirectionalLight, LightingEffect, type PickingInfo } from '@deck.gl/core'
@@ -275,9 +276,9 @@ function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
 
 <template>
   <!-- Como Locais: coluna lisa à esquerda (junto da navegação lateral), sem cartão flutuante; o mapa à direita -->
-  <div class="flex h-full flex-col gap-4 xl:flex-row">
+  <div class="flex h-full flex-col gap-4 md:flex-row">
     <!-- Filtros e lista da fila -->
-    <aside class="flex max-h-[80vh] w-full shrink-0 flex-col overflow-hidden xl:max-h-none xl:w-[400px]" aria-label="Filtros da fila">
+    <aside class="flex max-h-[80vh] w-full shrink-0 flex-col overflow-hidden md:max-h-none md:w-[360px] lg:w-[400px]" aria-label="Filtros da fila">
       <div class="flex flex-col gap-4 border-b border-borda pb-4">
         <div class="flex items-start justify-between gap-3">
           <div>
@@ -338,7 +339,7 @@ function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
               <span class="flex items-baseline justify-between gap-2">
                 <span class="flex items-baseline gap-1.5">
                   <span class="font-mono text-[14px] font-medium">{{ l.c.placa }}</span>
-                  <span v-if="l.viagens > 1" class="rounded-full bg-fundo-3 px-1.5 text-[11px] font-medium text-tinta-2" :title="`Carrossel: ${l.viagens} viagens hoje`">↻ {{ l.viagem }}ª</span>
+                  <span v-if="l.viagens > 1" class="rounded-full bg-fundo-3 px-1.5 text-[11px] font-medium text-tinta-2" :title="`Carrossel: ${l.viagens} viagens hoje`"><Icone nome="refresh" class="text-[11px]" /> {{ l.viagem }}ª</span>
                 </span>
                 <span class="truncate text-[12px] text-tinta-3">{{ nomeTransportadora.get(l.c.transportadoraId ?? -1) ?? 'Sem transportadora' }}</span>
               </span>
@@ -369,7 +370,7 @@ function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
             {{ nomeTransportadora.get(caminhaoAberto.transportadoraId ?? -1) ?? 'Sem transportadora' }}
           </p>
         </div>
-        <button class="opcao w-9 justify-center px-0" aria-label="Fechar" @click="selecionado = null">×</button>
+        <button class="opcao w-9 justify-center px-0" aria-label="Fechar" @click="selecionado = null"><Icone nome="cross-small" class="text-[18px]" /></button>
       </div>
       <p class="mt-3 inline-flex items-center gap-2 font-medium">
         <span class="size-2.5 rounded-full" :style="{ background: STATUS[caminhaoAberto.status].cor }" />{{ STATUS[caminhaoAberto.status].rotulo }}
@@ -390,7 +391,7 @@ function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
         title="Várias viagens no dia; vale a partir das próximas cotas geradas"
         @click="alternarCarrossel(caminhaoAberto)"
       >
-        ↻ Carrossel {{ caminhaoAberto.carrossel ? 'ligado' : 'desligado' }}
+        <Icone nome="refresh" class="align-middle" /> Carrossel {{ caminhaoAberto.carrossel ? 'ligado' : 'desligado' }}
       </button>
     </div>
 

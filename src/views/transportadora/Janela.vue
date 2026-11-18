@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icone from '../../components/Icone.vue'
 import { nextTick, ref, watch } from 'vue'
 
 // Janela modal do padrão (cadastros, edição, detalhes). Abre com v-model; Esc, ✕ ou clique fora fecham.
@@ -27,7 +28,7 @@ const fora = (e: MouseEvent) => e.target === el.value && (aberto.value = false)
           <h2>{{ titulo }}</h2>
           <p v-if="sub" class="tp-nota">{{ sub }}</p>
         </div>
-        <button type="button" class="tp-botao tp-botao-icone peq" aria-label="Fechar" @click="aberto = false">✕</button>
+        <button type="button" class="tp-botao tp-botao-icone peq" aria-label="Fechar" @click="aberto = false"><Icone nome="cross-small" class="text-[18px]" /></button>
       </header>
       <slot />
     </div>
