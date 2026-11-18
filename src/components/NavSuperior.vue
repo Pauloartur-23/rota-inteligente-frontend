@@ -35,6 +35,7 @@ const ABAS_DA_CONTA: Record<string, { to: string; rotulo: string; icone: string 
     { to: '/terminal/cotas', rotulo: 'Cotas e imprevistos', icone: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
     { to: '/terminal/pedidos', rotulo: 'Pedidos e navios', icone: 'M3 17h18l-2 4H5zM6 17V9h12v8M9 9V5h6v4' },
     { to: '/terminal/validar', rotulo: 'Validar pedidos', icone: 'M9 12l2 2 4-4M4 4h16v16H4z' },
+    { to: '/terminal/agenda', rotulo: 'Agenda', icone: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4' },
   ],
   cliente: [
     { to: '/cliente', rotulo: 'Cliente', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' },

@@ -327,7 +327,16 @@ export type Pedido = {
   falta: number
   status: 'aberto' | 'em_planejamento' | 'planejado'
   caminhoes?: number
-  cargas?: { id: number; placa: string; toneladas: number; voltas: number; data: string | null; motorista: { id: number; nome: string } | null }[]
+  cargas?: {
+    id: number
+    placa: string
+    toneladas: number
+    voltas: number
+    data: string | null
+    motorista: { id: number; nome: string } | null
+    // cada volta já calculada (com placa e motorista): saída, chegada, janela no terminal e lugar na fila
+    agendamentos?: { id: number; volta: number; saidaSugerida: string; chegadaPrevista: string; janelaInicio: string; janelaFim: string; distanciaKm: number; provedor: string; fila: { posicao: number; total: number } }[]
+  }[]
 }
 
 /** Pedido visto pelo cliente e pelo terminal: nasce "aguardando" e o terminal libera (gera o PED) ou recusa. */
@@ -348,5 +357,5 @@ export type PedidoDoCliente = {
   transportadora: string | null
   criadoEm: string
   liberadoEm: string | null
-  cargas: { toneladas: number; voltas: number }[]
+  cargas: { toneladas: number; voltas: number; agendamentos: { chegadaPrevista: string }[] }[]
 }

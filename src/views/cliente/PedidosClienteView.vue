@@ -25,6 +25,10 @@ const conta = computed(() => {
 const filtro = ref<'' | PedidoDoCliente['status']>('')
 const lista = computed(() => dados.value.pedidos.filter((p) => !filtro.value || p.status === filtro.value))
 const levado = (p: PedidoDoCliente) => p.cargas.reduce((s, c) => s + c.toneladas * c.voltas, 0)
+// viagens já com rota e janela no terminal, e a próxima chegada ao porto
+const agendadas = (p: PedidoDoCliente) => p.cargas.flatMap((c) => c.agendamentos.map((a) => a.chegadaPrevista)).sort()
+const proxima = (p: PedidoDoCliente) => agendadas(p).find((d) => +new Date(d) > Date.now())
+const dataHora = (d: string) => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 // Novo pedido
 const abrindo = ref(false)
@@ -103,6 +107,7 @@ const dia = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR') :
             <div><dt>Prazo</dt><dd class="tp-num">{{ dia(p.prazo) }}</dd></div>
             <div v-if="p.transportadora"><dt>Transportadora</dt><dd>{{ p.transportadora }}</dd></div>
             <div v-if="p.cargas.length"><dt>Planejado</dt><dd class="tp-num">{{ levado(p).toLocaleString('pt-BR') }} de {{ p.toneladas.toLocaleString('pt-BR') }} t</dd></div>
+            <div v-if="agendadas(p).length"><dt>Viagens agendadas</dt><dd class="tp-num">{{ agendadas(p).length }}<template v-if="proxima(p)"> · próxima chega {{ dataHora(proxima(p)!) }}</template></dd></div>
           </dl>
           <div v-if="p.codigo" class="ped">
             <span><small>Código para a transportadora</small><strong class="tp-mono">{{ p.codigo }}</strong></span>
