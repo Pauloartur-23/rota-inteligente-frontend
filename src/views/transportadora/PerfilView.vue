@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '../../api'
 import { podeGerir, useSessao } from '../../stores/sessao'
+import Janela from './Janela.vue'
 import PaginaTransp from './PaginaTransp.vue'
 import { useAtualizar } from './atualizar'
 
@@ -14,7 +15,7 @@ const gere = computed(() => podeGerir(sessao.usuario))
 
 const editando = ref(false)
 const contato = reactive({ email: '', telefone: '', cidade: '' })
-watch(p, (v) => v && !editando.value && Object.assign(contato, { email: v.email, telefone: v.telefone, cidade: v.dados.cidade ?? '' }), { immediate: true })
+watch([p, editando], ([v]) => v && !editando.value && Object.assign(contato, { email: v.email, telefone: v.telefone, cidade: v.dados.cidade ?? '' }), { immediate: true })
 const msg = ref('')
 const falha = ref('')
 
@@ -55,18 +56,9 @@ const salvarContato = () =>
       <section class="tp-cartao" aria-labelledby="t-contato">
         <div class="cabeca">
           <h2 id="t-contato">Contato</h2>
-          <button v-if="gere && !editando" type="button" class="tp-botao-2 peq" @click="editando = true">Editar</button>
+          <button v-if="gere" type="button" class="tp-botao peq" @click="editando = true">Editar contato</button>
         </div>
-        <form v-if="editando" class="tp-form coluna" @submit.prevent="salvarContato">
-          <label class="tp-campo">Email de contato <input v-model="contato.email" type="email" required /></label>
-          <label class="tp-campo">Telefone <input v-model="contato.telefone" type="tel" maxlength="30" /></label>
-          <label class="tp-campo">Cidade <input v-model="contato.cidade" required maxlength="120" /></label>
-          <div class="tp-acoes">
-            <button class="tp-botao">Salvar</button>
-            <button type="button" class="tp-botao-2" @click="editando = false">Cancelar</button>
-          </div>
-        </form>
-        <dl v-else class="tp-dados">
+        <dl class="tp-dados">
           <div><dt>Email</dt><dd>{{ p.email }}</dd></div>
           <div><dt>Telefone</dt><dd>{{ p.telefone || '—' }}</dd></div>
           <div><dt>Cidade</dt><dd>{{ p.dados.cidade ?? '—' }}</dd></div>
@@ -74,6 +66,16 @@ const salvarContato = () =>
         <p class="tp-nota">O login continua sendo o email com que a transportadora foi aprovada. Para trocar a senha, use Configurações no menu da conta.</p>
       </section>
     </div>
+
+    <Janela v-model="editando" titulo="Editar contato">
+      <form class="tp-form coluna" @submit.prevent="salvarContato">
+        <label class="tp-campo">Email de contato <input v-model="contato.email" type="email" required /></label>
+        <label class="tp-campo">Telefone <input v-model="contato.telefone" type="tel" maxlength="30" /></label>
+        <label class="tp-campo">Cidade <input v-model="contato.cidade" required maxlength="120" /></label>
+        <p v-if="falha" role="alert" class="tp-erro">{{ falha }}</p>
+        <div><button class="tp-botao">Salvar</button></div>
+      </form>
+    </Janela>
   </PaginaTransp>
 </template>
 

@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { type Atividade, api, type Membro, type SituacaoMotorista } from '../../api'
 import { STATUS } from '../../status'
 import { podeGerir, useSessao } from '../../stores/sessao'
+import Janela from './Janela.vue'
 import PaginaTransp from './PaginaTransp.vue'
 import { useAtualizar } from './atualizar'
 
@@ -52,6 +53,7 @@ const aberto = ref<number | null>(null)
 const erro = ref('')
 const aviso = ref('')
 const ocupado = ref(false)
+const cadastrando = ref(false)
 
 async function acao(fn: () => Promise<unknown>, ok: string) {
   erro.value = aviso.value = ''
@@ -72,6 +74,7 @@ const adicionar = () => {
   return acao(async () => {
     await api.post('/transportadora/equipe', corpo)
     Object.assign(novo, { nome: '', email: '', cnh: '', cnhValidade: '', telefone: '' })
+    cadastrando.value = false
   }, `${nome} cadastrado. Login e senha enviados para ${email}.`)
 }
 const reenviar = (m: Membro) => {
@@ -86,15 +89,22 @@ const apagar = (m: Membro) => {
 
 <template>
   <PaginaTransp :titulo="titulo" :sub="gere ? `${lista.length} cadastrados · o acesso de cada um chega por email` : 'Você está como operador: pode ver a equipe, mas só a transportadora cadastra, reenvia acesso ou apaga.'">
+    <template v-if="gere" #acoes>
+      <button type="button" class="tp-botao" @click="cadastrando = true">+ Cadastrar {{ singular }}</button>
+    </template>
+
     <p v-if="aviso" role="status" class="tp-aviso">{{ aviso }}</p>
-    <p v-if="erro || erroLista" role="alert" class="tp-erro">{{ erro || erroLista }}</p>
+    <p v-if="(erro && !cadastrando) || erroLista" role="alert" class="tp-erro">{{ erro || erroLista }}</p>
 
     <dl v-if="resumo.length" class="tp-grade metricas">
       <div v-for="r in resumo" :key="r.rotulo" class="tp-metrica"><dt>{{ r.rotulo }}</dt><dd>{{ r.valor }}</dd></div>
     </dl>
 
     <section class="tp-cartao" :aria-label="`${titulo} cadastrados`">
-      <p v-if="!carregando && !lista.length" class="tp-vazio">Nenhum {{ singular }} cadastrado ainda.</p>
+      <div v-if="!carregando && !lista.length" class="tp-vazio">
+        <p>Nenhum {{ singular }} cadastrado ainda.</p>
+        <button v-if="gere" type="button" class="tp-botao" @click="cadastrando = true">+ Cadastrar o primeiro</button>
+      </div>
       <ul v-else class="tp-lista">
         <li v-for="m in lista" :key="m.id">
           <div class="linha">
@@ -129,19 +139,19 @@ const apagar = (m: Membro) => {
       </ul>
     </section>
 
-    <section v-if="gere" class="tp-cartao cinza" aria-labelledby="t-add">
-      <h2 id="t-add">Adicionar {{ singular }}</h2>
-      <form class="tp-form" @submit.prevent="adicionar">
-        <label class="tp-campo">Nome <input v-model="novo.nome" required maxlength="120" /></label>
-        <label class="tp-campo">Email <input v-model="novo.email" type="email" required /></label>
+    <Janela v-model="cadastrando" :titulo="`Cadastrar ${singular}`" sub="O login e uma senha gerada chegam por email.">
+      <form class="tp-form coluna" @submit.prevent="adicionar">
+        <label class="tp-campo">Nome <input v-model="novo.nome" required maxlength="120" autocomplete="off" /></label>
+        <label class="tp-campo">Email <input v-model="novo.email" type="email" required autocomplete="off" /></label>
         <template v-if="perfil === 'motorista'">
           <label class="tp-campo">CNH <input v-model="novo.cnh" required maxlength="20" inputmode="numeric" /></label>
           <label class="tp-campo">Validade da CNH <input v-model="novo.cnhValidade" type="date" /></label>
           <label class="tp-campo">Telefone <input v-model="novo.telefone" type="tel" maxlength="30" /></label>
         </template>
-        <button class="tp-botao" :disabled="ocupado">{{ ocupado ? 'Enviando…' : 'Cadastrar e enviar acesso' }}</button>
+        <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
+        <div><button class="tp-botao" :disabled="ocupado">{{ ocupado ? 'Enviando…' : 'Cadastrar e enviar acesso' }}</button></div>
       </form>
-    </section>
+    </Janela>
 
     <div v-if="perfil === 'operador'" class="tp-grade g2">
       <section class="tp-cartao" aria-labelledby="t-perm">

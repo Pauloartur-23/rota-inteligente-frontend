@@ -170,7 +170,7 @@ const etapas = computed(() => {
             <h2 id="t-viagem">Viagem <span class="tp-mono">{{ aberta.placa }}</span></h2>
             <p class="tp-nota">{{ opLabel(aberta) }} de {{ aberta.navio?.produto?.toLowerCase() }} · {{ aberta.navio?.nome }} · {{ aberta.cliente }}</p>
           </div>
-          <button type="button" class="tp-botao-2 fechar" aria-label="Fechar" @click="dialogo?.close()">✕</button>
+          <button type="button" class="tp-botao tp-botao-icone peq" aria-label="Fechar" @click="dialogo?.close()">✕</button>
         </header>
         <SeloStatus :status="aberta.status" class="selo" />
         <RotaMini v-if="rota" :polyline="rota.polyline" :trechos="rota.trechos" :posicao="rota.posicao" />

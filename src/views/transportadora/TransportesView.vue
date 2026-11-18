@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { api, type Veiculo, type Viagem, type Viagens } from '../../api'
 import { ETAPAS, hora } from '../../status'
 import { podeGerir, useSessao } from '../../stores/sessao'
+import Janela from './Janela.vue'
 import PaginaTransp from './PaginaTransp.vue'
 import SeloStatus from './SeloStatus.vue'
 import { useAtualizar } from './atualizar'
@@ -47,6 +48,7 @@ function onde(v: Viagem) {
 const veiculo = reactive({ placa: '', tipo: 'Carreta graneleira', capacidadeToneladas: 37 })
 const msg = ref('')
 const falha = ref('')
+const cadastrando = ref(false)
 async function acao(fn: () => Promise<unknown>, ok: string) {
   msg.value = falha.value = ''
   try {
@@ -61,6 +63,7 @@ const addVeiculo = () =>
   acao(async () => {
     await api.post('/transportadora/frota', veiculo)
     veiculo.placa = ''
+    cadastrando.value = false
   }, 'Veículo cadastrado.')
 const apagarVeiculo = (v: Veiculo) => confirm(`Apagar o veículo ${v.placa}?`) && acao(() => api.del(`/transportadora/frota/${v.id}`), `Veículo ${v.placa} apagado.`)
 const capacidadeFrota = computed(() => dados.value.frota.reduce((s, v) => s + v.capacidadeToneladas, 0))
@@ -68,6 +71,9 @@ const capacidadeFrota = computed(() => dados.value.frota.reduce((s, v) => s + v.
 
 <template>
   <PaginaTransp titulo="Transportes" :sub="`${dados.viagens.length} caminhões na operação hoje · ${capacidade.toLocaleString('pt-BR')} t de capacidade`">
+    <template v-if="gere" #acoes>
+      <button type="button" class="tp-botao" @click="cadastrando = true">+ Cadastrar veículo</button>
+    </template>
     <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
 
     <section class="tp-secao" aria-labelledby="t-op">
@@ -106,8 +112,11 @@ const capacidadeFrota = computed(() => dados.value.frota.reduce((s, v) => s + v.
       <h2 id="t-frota">Frota cadastrada <small>{{ dados.frota.length }} veículos · {{ capacidadeFrota.toLocaleString('pt-BR') }} t</small></h2>
       <p class="tp-nota">Por enquanto a frota fica só cadastrada: a simulação do dia ainda usa os caminhões de demonstração.</p>
       <p v-if="msg" role="status" class="tp-aviso">{{ msg }}</p>
-      <p v-if="falha" role="alert" class="tp-erro">{{ falha }}</p>
-      <p v-if="!dados.frota.length" class="tp-vazio">Nenhum veículo cadastrado.</p>
+      <p v-if="falha && !cadastrando" role="alert" class="tp-erro">{{ falha }}</p>
+      <div v-if="!dados.frota.length" class="tp-vazio">
+        <p>Nenhum veículo cadastrado.</p>
+        <button v-if="gere" type="button" class="tp-botao" @click="cadastrando = true">+ Cadastrar o primeiro</button>
+      </div>
       <div v-else class="tp-tabela">
         <table>
           <thead>
@@ -126,20 +135,23 @@ const capacidadeFrota = computed(() => dados.value.frota.reduce((s, v) => s + v.
           </tbody>
         </table>
       </div>
-      <form v-if="gere" class="tp-cartao cinza tp-form" @submit.prevent="addVeiculo">
-        <label class="tp-campo">Placa <input v-model="veiculo.placa" required placeholder="ABC1D23" maxlength="8" autocapitalize="characters" /></label>
-        <label class="tp-campo">
-          Tipo
-          <select v-model="veiculo.tipo">
-            <option>Carreta graneleira</option>
-            <option>Bitrem graneleiro</option>
-            <option>Rodotrem</option>
-            <option>Caminhão truck</option>
-          </select>
-        </label>
-        <label class="tp-campo">Capacidade (t) <input v-model.number="veiculo.capacidadeToneladas" type="number" min="1" max="100" step="0.5" required /></label>
-        <button class="tp-botao">Cadastrar veículo</button>
-      </form>
+      <Janela v-model="cadastrando" titulo="Cadastrar veículo" sub="Placa no padrão antigo (ABC1234) ou Mercosul (ABC1D23).">
+        <form class="tp-form coluna" @submit.prevent="addVeiculo">
+          <label class="tp-campo">Placa <input v-model="veiculo.placa" required placeholder="ABC1D23" maxlength="8" autocapitalize="characters" /></label>
+          <label class="tp-campo">
+            Tipo
+            <select v-model="veiculo.tipo">
+              <option>Carreta graneleira</option>
+              <option>Bitrem graneleiro</option>
+              <option>Rodotrem</option>
+              <option>Caminhão truck</option>
+            </select>
+          </label>
+          <label class="tp-campo">Capacidade (t) <input v-model.number="veiculo.capacidadeToneladas" type="number" min="1" max="100" step="0.5" required /></label>
+          <p v-if="falha" role="alert" class="tp-erro">{{ falha }}</p>
+          <div><button class="tp-botao">Cadastrar veículo</button></div>
+        </form>
+      </Janela>
     </section>
   </PaginaTransp>
 </template>

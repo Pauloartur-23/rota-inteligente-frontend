@@ -24,16 +24,20 @@ const I = {
   motorista: PERFIS[0].icone,
   operador: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0M17 4l3 3',
   caminhao: PERFIS[2].icone,
+  agenda: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  relatorio: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6',
   cliente: PERFIS[1].icone,
 }
 const TRANSPORTADORA = [
     { para: '/transportadora', rotulo: 'Início', icone: I.inicio },
     { para: '/transportadora/viagens', rotulo: 'Importações e exportações', icone: I.navio },
+    { para: '/transportadora/agenda', rotulo: 'Agenda', icone: I.agenda },
     { para: '/mapa', rotulo: 'Mapa', icone: I.mapa },
     { para: '/transportadora/transportes', rotulo: 'Transportes', icone: I.caminhao },
     { para: '/transportadora/clientes', rotulo: 'Clientes', icone: I.cliente },
     { para: '/transportadora/motoristas', rotulo: 'Motoristas', icone: I.motorista },
     { para: '/transportadora/operadores', rotulo: 'Operadores', icone: I.operador },
+    { para: '/transportadora/relatorios', rotulo: 'Relatórios', icone: I.relatorio },
 ]
 const LINKS: Record<string, { para: string; rotulo: string; icone: string }[]> = { transportadora: TRANSPORTADORA, operador: TRANSPORTADORA }
 const links = computed(() => LINKS[sessao.usuario?.perfil ?? ''] ?? null)
@@ -113,7 +117,19 @@ onMounted(async () => {
     </nav>
 
     <div class="ml-auto flex h-16 items-center gap-3">
-      <span class="hidden h-10 items-center gap-2 rounded-full bg-fundo-2 px-4 text-[15px] font-medium text-tinta-3 sm:inline-flex" title="Atividade: em breve">
+      <RouterLink
+        v-if="links"
+        to="/transportadora/avisos"
+        aria-label="Avisos"
+        class="inline-flex h-10 items-center gap-2 rounded-full bg-fundo-2 px-4 text-[15px] font-medium text-tinta transition-colors hover:bg-fundo-3"
+        active-class="!bg-tinta !text-white"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
+          <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="hidden sm:inline" aria-hidden="true">Avisos</span>
+      </RouterLink>
+      <span v-else class="hidden h-10 items-center gap-2 rounded-full bg-fundo-2 px-4 text-[15px] font-medium text-tinta-3 sm:inline-flex" title="Atividade: em breve">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
           <path d="M6 3h12v18l-6-3-6 3zM9 8h6M9 12h6" stroke-linecap="round" stroke-linejoin="round" />
         </svg>

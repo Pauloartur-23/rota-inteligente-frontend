@@ -47,7 +47,9 @@
 /* Seções e cartões */
 .tp-secao {
   display: grid;
+  align-content: start;
   gap: 12px;
+  min-width: 0;
 }
 .tp-secao > h2,
 .tp-cartao > h2,
@@ -131,57 +133,51 @@
   color: #d6d6d6;
 }
 
-/* Botões */
+/* Botões: um formato só para todos, a pílula preta */
 .tp-botao,
 .tp-botao-2,
 .tp-botao-linha {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 8px;
+  gap: 8px;
+  height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2b2b2b 0%, #0d0d0d 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 2px rgb(0 0 0 / 0.25);
+  color: #fff;
   font: inherit;
+  font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
-  transition: opacity 0.15s, background-color 0.15s;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
 }
-.tp-botao {
-  border: 0;
-  background: var(--color-tinta);
-  color: #fff;
+:is(.tp-botao, .tp-botao-2, .tp-botao-linha):hover {
+  filter: brightness(1.35);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 4px 12px rgb(0 0 0 / 0.2);
 }
-.tp-botao:hover {
-  opacity: 0.85;
+:is(.tp-botao, .tp-botao-2, .tp-botao-linha):active {
+  transform: scale(0.97);
 }
-.tp-botao-2 {
-  border: 0;
-  background: var(--color-fundo-3);
-  color: var(--color-tinta);
-}
-.tp-botao-2:hover {
-  background: var(--color-borda);
-}
-.tp-botao-linha {
-  border: 1px solid var(--color-tinta);
-  background: var(--color-fundo);
-  color: var(--color-tinta);
-}
-.tp-botao-linha:hover {
-  background: var(--color-fundo-2);
-}
-.tp-botao.peq,
-.tp-botao-2.peq,
-.tp-botao-linha.peq {
-  height: 32px;
-  padding: 0 12px;
+:is(.tp-botao, .tp-botao-2, .tp-botao-linha).peq {
+  height: 34px;
+  padding: 0 16px;
   font-size: 13px;
 }
 :is(.tp-botao, .tp-botao-2, .tp-botao-linha):disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   pointer-events: none;
+}
+.tp-botao-icone {
+  width: 44px;
+  padding: 0;
+}
+.tp-botao-icone.peq {
+  width: 34px;
 }
 .tp-link {
   padding: 0;
@@ -484,4 +480,66 @@
   display: grid;
   gap: 16px;
   padding: 24px;
+}
+
+/* Estado vazio com chamada para ação */
+div.tp-vazio {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+div.tp-vazio p {
+  margin: 0;
+}
+
+/* Entrada suave do conteúdo */
+.tp-conteudo > * {
+  animation: tp-entra 0.35s ease both;
+}
+@keyframes tp-entra {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.tp-cartao,
+.tp-metrica {
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+.tp-cartao:hover {
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-conteudo > * {
+    animation: none;
+  }
+}
+
+/* Impressão (Relatórios): só o conteúdo, sem a barra e os botões */
+@media print {
+  #app,
+  #app > div {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  #app > div > header,
+  .tp-acoes,
+  .tp-nao-imprimir {
+    display: none !important;
+  }
+  .tp {
+    overflow: visible;
+    padding: 0;
+  }
+  .tp-conteudo > * {
+    animation: none;
+  }
+  .tp-cartao,
+  .tp-tabela {
+    break-inside: avoid;
+  }
+}
+
+.tp-dialogo .tp-form.coluna {
+  max-width: none;
 }
