@@ -56,28 +56,41 @@ const fim = computed<LngLat[]>(() => terminal.value?.caminhoTriagem ?? [])
 const zoom = ref(8.5)
 const movimento = usarMovimento(estado, zoom)
 const JA_NA_TRIAGEM: StatusCaminhao[] = ['no_patio', 'em_triagem', 'triado', 'chamado', 'descarregando']
-const dist2 = (a: LngLat, b: LngLat) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
 const aqui = computed<LngLat | null>(() => {
   void movimento.quadro.value // anda junto com o caminhão
   return cam.value ? movimento.onde(cam.value).pos : null
 })
+
+/**
+ * Resto da linha a partir de p: projeta p no trecho mais próximo e segue pelos vértices da própria estrada.
+ * Começar no vértice mais próximo cortava a curva quando ele já estava à frente (a linha saía da rua).
+ */
+function daquiPraFrente(linha: LngLat[], p: LngLat, ini = 0): LngLat[] {
+  if (linha.length < 2) return linha.slice()
+  const k = Math.cos(p[1] * (Math.PI / 180)) // longitude encolhe com a latitude
+  let melhor = { d: Infinity, q: linha[ini], prox: ini + 1 }
+  for (let j = ini; j < linha.length - 1; j++) {
+    const [a, b] = [linha[j], linha[j + 1]]
+    const dx = (b[0] - a[0]) * k
+    const dy = b[1] - a[1]
+    const l2 = dx * dx + dy * dy
+    const t = l2 ? Math.max(0, Math.min(1, (((p[0] - a[0]) * k) * dx + (p[1] - a[1]) * dy) / l2)) : 0
+    const q: LngLat = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    const d = ((p[0] - q[0]) * k) ** 2 + (p[1] - q[1]) ** 2
+    if (d < melhor.d) melhor = { d, q, prox: j + 1 }
+  }
+  return [melhor.q, ...linha.slice(melhor.prox)]
+}
 
 /** O que falta andar: da posição atual, pelo resto da estrada, até o terminal. */
 const restante = computed<LngLat[]>(() => {
   const c = cam.value
   const p = aqui.value
   if (!c || !p || c.status === 'concluido' || c.status === 'retornando') return []
-  if (JA_NA_TRIAGEM.includes(c.status)) {
-    if (!fim.value.length) return []
-    let i = 0
-    fim.value.forEach((q, j) => dist2(q, p) < dist2(fim.value[i], p) && (i = j))
-    return [p, ...fim.value.slice(i + 1)]
-  }
+  if (JA_NA_TRIAGEM.includes(c.status)) return fim.value.length ? daquiPraFrente(fim.value, p) : []
   if (!ida.value.length) return []
   const ini = Math.max(0, Math.floor(c.progresso * (ida.value.length - 1)) - 20)
-  let i = ini
-  for (let j = ini; j < ida.value.length; j++) if (dist2(ida.value[j], p) < dist2(ida.value[i], p)) i = j
-  return [p, ...ida.value.slice(i + 1), ...fim.value]
+  return [...daquiPraFrente(ida.value, p, ini), ...fim.value]
 })
 const kmEntre = (a: LngLat, b: LngLat) => Math.hypot((b[0] - a[0]) * 111.32 * Math.cos(((a[1] + b[1]) / 2) * (Math.PI / 180)), (b[1] - a[1]) * 110.57)
 const kmFaltam = computed(() => restante.value.reduce((s, p, i, r) => (i ? s + kmEntre(r[i - 1], p) : s), 0))
