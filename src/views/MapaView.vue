@@ -116,7 +116,8 @@ function montarCamadas() {
 
 // Posição: anda pela estrada quadro a quadro (movimento.ts). Rumo: gira até o da estrada (ou o do servidor,
 // parado) pelo lado mais curto, para o caminhão fazer a curva em vez de virar de uma vez.
-const movimento = usarMovimento(estado)
+const zoom = ref(8.5)
+const movimento = usarMovimento(estado, zoom)
 const rumoVisto = new Map<number, number>()
 const quadro = ref(0)
 let raf = 0
@@ -145,7 +146,6 @@ raf = requestAnimationFrame(girar)
 // camada nova, para ninguém deslizar 100 km em linha reta até o lugar de outro caminhão.
 const geracao = computed(() => chaveIds((estado.value?.caminhoes ?? []).map((c) => c.id)))
 
-const zoom = ref(8.5)
 function camadasCaminhoes() {
   const cams = estado.value?.caminhoes ?? []
   const q = quadro.value + movimento.quadro.value // redesenha enquanto algum caminhão anda ou gira
@@ -180,7 +180,7 @@ function verRegiao(duracao = 1200) {
       [CENTRO[0] - dx, CENTRO[1] - dy],
       [CENTRO[0] + dx, CENTRO[1] + dy],
     ],
-    { padding: 40, pitch: 0, bearing: 0, duration: duracao },
+    { padding: 40, pitch: 45, bearing: 0, duration: duracao }, // inclinado, não de cima
   )
 }
 const verPorto = () => mapa?.flyTo({ ...VISTA_PORTO, duration: 1400 })

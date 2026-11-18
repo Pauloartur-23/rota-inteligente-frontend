@@ -22,7 +22,8 @@ const props = defineProps<{ terminalId?: number | null; titulo: string }>()
 const op = useOperacao()
 const { estado } = storeToRefs(op)
 // caminhões andam pela estrada quadro a quadro (movimento.ts)
-const movimento = usarMovimento(estado)
+const zoom = ref(8.5)
+const movimento = usarMovimento(estado, zoom)
 
 const CENTRO: LngLat = [-48.745, -26.272]
 const LUZES = new LightingEffect({
@@ -114,7 +115,6 @@ const pronto = ref(false)
 const mostrarRotas = ref(true)
 
 const cores = computed(() => coresDasTransportadoras(estado.value?.transportadoras ?? []))
-const zoom = ref(8.5)
 const corDe = (c: Caminhao) => cores.value.get(c.transportadoraId ?? -1) ?? COR_SEM_TRANSPORTADORA
 
 const camadas = computed(() => {
@@ -186,7 +186,7 @@ function enquadrar(cams: Caminhao[] = noMapa.value, duracao = 900) {
       [Math.max(...lngs), Math.max(...lats)],
     ],
     // espaço à esquerda para o painel de filtros (412 px), só quando sobra mapa ao lado dele
-    { padding: 60, maxZoom: 13, duration: duracao },
+    { padding: 60, maxZoom: 13, pitch: 45, duration: duracao }, // inclinado, não de cima
   )
 }
 
