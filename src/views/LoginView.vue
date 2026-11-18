@@ -4,6 +4,7 @@
 import gsap from 'gsap'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { api } from '../api'
 import { inicioDo, useSessao } from '../stores/sessao'
 import CadastroView from './CadastroView.vue'
 
@@ -62,6 +63,22 @@ watch(
   },
 )
 
+// ---------- Esqueci a senha (mesmo lado do login: o painel não se move) ----------
+const esqueci = computed(() => rota.name === 'esqueci')
+const pedido = ref<'' | 'enviando' | 'enviado'>('')
+async function pedirSenha() {
+  erro.value = ''
+  pedido.value = 'enviando'
+  try {
+    await api.post('/auth/esqueci', { email: email.value })
+    pedido.value = 'enviado'
+  } catch (e) {
+    erro.value = (e as Error).message
+    pedido.value = ''
+  }
+}
+watch(esqueci, () => ((pedido.value = ''), (erro.value = '')))
+
 // ---------- Login ----------
 const email = ref('')
 const senha = ref('')
@@ -93,7 +110,23 @@ async function entrar() {
       </div>
     </aside>
 
-    <section v-show="modo === 'login'" class="lado direito" aria-labelledby="t-login">
+    <section v-show="modo === 'login' && esqueci" class="lado direito" aria-labelledby="t-esqueci">
+      <div v-if="pedido === 'enviado'" class="caixa" role="status">
+        <h1 id="t-esqueci">Confira seu email</h1>
+        <p class="sub">Se <strong>{{ email }}</strong> tiver acesso, uma senha nova chega em instantes. A senha antiga deixa de valer.</p>
+        <RouterLink to="/login" class="tp-botao cheio">Voltar ao login</RouterLink>
+      </div>
+      <form v-else class="caixa" @submit.prevent="pedirSenha">
+        <h1 id="t-esqueci">Esqueci minha senha</h1>
+        <p class="sub">Digite o email da sua conta. Mandamos uma senha nova para ele; depois você pode trocá-la em Configurações.</p>
+        <label class="tp-campo">Email <input v-model="email" type="email" autocomplete="username" required /></label>
+        <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
+        <button class="tp-botao cheio" :disabled="pedido === 'enviando'">{{ pedido === 'enviando' ? 'Enviando…' : 'Mandar senha nova' }}</button>
+        <p class="troca"><RouterLink to="/login" class="tp-link">← Voltar ao login</RouterLink></p>
+      </form>
+    </section>
+
+    <section v-show="modo === 'login' && !esqueci" class="lado direito" aria-labelledby="t-login">
       <form class="caixa" @submit.prevent="entrar">
         <h1 id="t-login">Entrar</h1>
         <p class="sub">Use o email e a senha que chegaram quando o seu acesso foi aprovado.</p>
@@ -105,6 +138,7 @@ async function entrar() {
             <button type="button" class="ver" :aria-pressed="verSenha" @click="verSenha = !verSenha">{{ verSenha ? 'Ocultar' : 'Mostrar' }}</button>
           </span>
         </label>
+        <RouterLink to="/esqueci-senha" class="tp-link esqueceu">Esqueci minha senha</RouterLink>
         <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
         <button class="tp-botao cheio" :disabled="enviando">{{ enviando ? 'Entrando…' : 'Entrar' }}</button>
         <p class="troca">Ainda não tem acesso? <RouterLink to="/cadastro" class="tp-link">Pedir cadastro</RouterLink></p>
@@ -219,6 +253,11 @@ h1 {
 }
 .ver:focus-visible {
   outline: 2px solid var(--color-tinta);
+}
+.esqueceu {
+  justify-self: end;
+  margin-top: -8px;
+  font-size: 13px;
 }
 .cheio {
   width: 100%;

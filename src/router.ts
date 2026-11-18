@@ -16,6 +16,7 @@ export const router = createRouter({
     { path: '/mapa', name: 'mapa', component: () => import('./views/MapaView.vue') },
     { path: '/login', name: 'login', component: () => import('./views/LoginView.vue') },
     { path: '/cadastro', name: 'cadastro', component: () => import('./views/LoginView.vue') },
+    { path: '/esqueci-senha', name: 'esqueci', component: () => import('./views/LoginView.vue') },
     { path: '/conta', name: 'conta', component: () => import('./views/ContaView.vue'), meta: { perfis: [] } },
     { path: '/configuracoes', redirect: '/conta' },
     { path: '/equipe', redirect: '/transportadora/motoristas' },
