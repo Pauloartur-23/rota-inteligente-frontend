@@ -230,7 +230,8 @@ async function requisicao<T>(metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
   })
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error((j as { erro?: string }).erro ?? `O servidor respondeu ${r.status}`)
+  // status junto do erro: quem chama distingue "sem login" (401) de servidor fora do ar (5xx)
+  if (!r.ok) throw Object.assign(new Error((j as { erro?: string }).erro ?? `O servidor respondeu ${r.status}`), { status: r.status })
   return j as T
 }
 

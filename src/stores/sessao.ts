@@ -26,10 +26,28 @@ export const useSessao = defineStore('sessao', () => {
   // A nav e o guard do router chamam ao mesmo tempo: os dois esperam a mesma requisição
   let carregando: Promise<Usuario | null> | null = null
 
+  /**
+   * Quem está logado. Só o 401 (sessão inválida) apaga o login: com o backend fora do ar (reiniciando, rede caiu)
+   * tenta de novo por ~16 s e, se ainda não responder, mantém o login e deixa a próxima navegação tentar outra vez.
+   */
   function carregar() {
     carregando ??= (async () => {
-      if (lerToken()) usuario.value = await api.get<Usuario>('/auth/eu').catch(() => (guardarToken(null), null))
-      return usuario.value
+      if (!lerToken()) return (usuario.value = null)
+      for (let tentativa = 1; ; tentativa++) {
+        try {
+          return (usuario.value = await api.get<Usuario>('/auth/eu'))
+        } catch (e) {
+          if ((e as { status?: number }).status === 401) {
+            guardarToken(null)
+            return (usuario.value = null)
+          }
+          if (tentativa >= 8) {
+            carregando = null
+            return usuario.value
+          }
+          await new Promise((r) => setTimeout(r, 2000))
+        }
+      }
     })()
     return carregando
   }
