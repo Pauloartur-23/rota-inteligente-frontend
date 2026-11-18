@@ -13,6 +13,13 @@ npm install
 npm run dev        # http://localhost:5173 (o Vite repassa /api e /socket.io para localhost:3001)
 ```
 
+## Telas de acesso (sem design ainda)
+- `/cadastro`: cliente, transportadora, terminal ou pátio de triagem pede cadastro
+- `/login`: entra com o login e a senha recebidos por email
+- `/admin`: o porto aprova ou recusa os pedidos
+- `/equipe`: a transportadora cadastra operadores e motoristas
+- `/conta`: dados de quem está logado e botão de sair
+
 ## Documentos
 - `DESIGN.md`: tema (seguindo a Uber), tokens e layout
 - `docs/PROMPT.md`: especificação completa do hackathon

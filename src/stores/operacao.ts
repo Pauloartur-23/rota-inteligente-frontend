@@ -40,7 +40,7 @@ export const useOperacao = defineStore('operacao', () => {
     const trias = new Map(u.triagens.map((t) => [t.id, t]))
     estado.value = {
       ...e,
-      relogio: { ...e.relogio, agora: u.agora },
+      relogio: { ...e.relogio, agora: u.agora }, // o relógio anda junto com os caminhões
       caminhoes: e.caminhoes.map((c) => ({ ...c, ...cams.get(c.id) })),
       terminais: e.terminais.map((t) => ({ ...t, ...terms.get(t.id) })),
       triagens: e.triagens.map((t) => ({ ...t, ...trias.get(t.id) })),

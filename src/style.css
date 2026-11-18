@@ -89,9 +89,94 @@ body {
   .chip-mapa[aria-pressed='true'] {
     @apply bg-tinta text-white;
   }
+  /* Opção retangular de 8 px (filtros dos painéis, no jeito das linhas de Locais); ligada fica preta */
+  .opcao {
+    @apply inline-flex h-9 items-center gap-1.5 rounded-lg bg-fundo-2 px-3 text-[14px] font-medium whitespace-nowrap text-tinta transition-colors hover:bg-fundo-3 disabled:pointer-events-none disabled:opacity-40;
+  }
+  .opcao[aria-pressed='true'] {
+    @apply bg-tinta text-white hover:bg-tinta;
+  }
+  /* Rola com roda/toque/teclado, sem a barra aparecendo */
+  .sem-barra {
+    scrollbar-width: none;
+  }
+  .sem-barra::-webkit-scrollbar {
+    display: none;
+  }
   .rotulo {
     @apply text-[12px] font-medium text-tinta-3;
   }
+}
+
+/* Telas de login e cadastro: sem design ainda, só legíveis e usáveis no celular */
+.pagina-simples {
+  overflow-y: auto;
+  padding: 24px 16px;
+}
+.pagina-simples > * {
+  max-width: 420px;
+  margin: 0 auto 12px;
+}
+.pagina-simples.larga > * {
+  max-width: 900px;
+}
+.pagina-simples h1 {
+  font-size: 24px;
+  font-weight: 700;
+}
+.pagina-simples h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-top: 24px;
+}
+.pagina-simples form {
+  display: grid;
+  gap: 12px;
+}
+.pagina-simples label {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+/* o seletor de local (mapa) usa o tema dos componentes, não o desta página */
+.pagina-simples input:not(.seletor-local *),
+.pagina-simples select:not(.seletor-local *) {
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--color-tinta-3);
+  border-radius: 6px;
+  font: inherit;
+}
+.pagina-simples button:not(.seletor-local *) {
+  height: 40px;
+  padding: 0 14px;
+  margin-right: 6px;
+  border-radius: 6px;
+  background: var(--color-tinta);
+  color: #fff;
+  cursor: pointer;
+}
+.pagina-simples button:not(.seletor-local *):disabled {
+  opacity: 0.5;
+}
+.pagina-simples a:not(.seletor-local *) {
+  text-decoration: underline;
+}
+.pagina-simples .erro {
+  color: var(--color-perigo);
+}
+.pagina-simples table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.pagina-simples th,
+.pagina-simples td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--color-borda);
+  text-align: left;
+  vertical-align: top;
 }
 
 /* ---------- Marcadores do mapa (DOM criado pelo MapLibre, fora dos templates Vue) ---------- */
@@ -108,22 +193,67 @@ body {
   pointer-events: none;
 }
 
+.mk-local {
+  padding: 3px 10px 3px 3px;
+  background: #fff;
+  color: #000;
+}
+/* Ícone redondo de cada tipo de local (marcadores.ts) */
+.mk-ico {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.mk-ico svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mk-ico-porto {
+  background: #fff;
+  color: #000;
+}
+.mk-ico-terminal {
+  background: #05944f;
+  color: #fff;
+}
+.mk-ico-triagem {
+  background: #ffc043;
+  color: #000;
+}
+.mk-ico-transportadora {
+  background: #276ef1;
+  color: #fff;
+}
+.mk-ico-cliente {
+  background: #000;
+  color: #fff;
+}
+.mk-porto,
 .mk-terminal {
   background: #000;
   color: #fff;
-  padding-left: 8px;
 }
-.mk-terminal .mk-ponto {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #05944f;
+.mk-porto {
+  flex-direction: row-reverse;
+  padding: 3px 3px 3px 10px;
+}
+.zoom-longe .mk-porto {
+  padding: 3px;
 }
 .mk-terminal.pausado {
   background: #e11900;
 }
-.mk-terminal.pausado .mk-ponto {
+.mk-terminal.pausado .mk-ico-terminal {
   background: #fff;
+  color: #e11900;
 }
 
 .mk-patio,
@@ -174,11 +304,16 @@ body {
 
 /* Na visão regional pátio e terminal ficam a 4 km: só o terminal aparece; de longe, só a letra da empresa */
 .zoom-regional .mk-patio,
+.zoom-regional .mk-triagem,
+.zoom-regional .mk-porto,
 .zoom-regional .mk-rodovia {
   display: none;
 }
 .zoom-longe .mk-texto {
   display: none;
+}
+.zoom-longe .mk-local {
+  padding: 3px;
 }
 .zoom-longe .mk-ancora > .mk {
   padding: 4px;
