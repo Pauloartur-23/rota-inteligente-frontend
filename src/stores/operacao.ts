@@ -55,5 +55,9 @@ export const useOperacao = defineStore('operacao', () => {
     socket.on('state:update', aplicar)
   }
 
+  // Só as telas do app usam este store (o site público não), então conecta na primeira vez que alguma o pede.
+  // Antes quem conectava era a página /mapa, que não existe mais.
+  conectar()
+
   return { estado, erro, carregar, conectar }
 })

@@ -10,7 +10,7 @@ const rota = useRoute()
   <RouterView v-if="rota.meta.site" />
   <!-- App: barra superior fixa e a página ocupando o resto da tela -->
   <div v-else class="flex h-dvh flex-col bg-fundo text-tinta">
-    <NavSuperior />
+    <NavSuperior v-if="!rota.meta.semNav" />
     <RouterView class="min-h-0 flex-1" />
   </div>
 </template>

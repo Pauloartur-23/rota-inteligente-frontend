@@ -39,7 +39,7 @@ const layout = computed((): Layout => LAYOUTS[painel.value.layout])
           transform: r.tilt ? `perspective(1000px) rotateY(${r.tilt}deg)` : undefined,
         }"
       >
-        <CardPerfil :card="painel.cards[i]" :data-anim="ORDEM_ENTRADA.indexOf(i)" />
+        <CardPerfil :card="painel.cards[i]" :video="`${atual}-${i}`" :data-anim="ORDEM_ENTRADA.indexOf(i)" />
         <span :data-pilula="ORDEM_ENTRADA.indexOf(i)" class="pilula-perfil">{{ painel.cards[i].rotulo }}</span>
       </div>
     </div>

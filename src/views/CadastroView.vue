@@ -3,14 +3,16 @@
 // O porto aprova e o login chega por email. Fica dentro da tela de acesso (LoginView).
 import { computed, reactive, ref } from 'vue'
 import { api } from '../api'
+import Botao from '../components/Botao.vue'
+import Icone from '../components/Icone.vue'
 import SeletorLocal from '../components/SeletorLocal.vue'
 
 type Tipo = 'cliente' | 'transportadora' | 'terminal' | 'triagem'
 const TIPOS: { valor: Tipo; rotulo: string; texto: string; icone: string }[] = [
-  { valor: 'cliente', rotulo: 'Cliente / empresa', texto: 'Dona da carga: exporta, importa ou é cooperativa.', icone: 'M4 21V7l8-4 8 4v14M9 21v-6h6v6M8 10h.01M12 10h.01M16 10h.01' },
-  { valor: 'transportadora', rotulo: 'Transportadora', texto: 'Leva a carga até o porto com a própria frota.', icone: 'M3 17h2l2-8h10l2 8h2M7 17a2 2 0 1 0 4 0M13 17a2 2 0 1 0 4 0' },
-  { valor: 'terminal', rotulo: 'Terminal', texto: 'Recebe e descarrega os caminhões no porto.', icone: 'M3 21h18M5 21V10l7-5 7 5v11M9 21v-5h6v5' },
-  { valor: 'triagem', rotulo: 'Pátio de triagem', texto: 'Onde os caminhões esperam a chamada do terminal.', icone: 'M4 4h16v16H4zM4 12h16M12 4v16' },
+  { valor: 'cliente', rotulo: 'Cliente / empresa', texto: 'Dona da carga: exporta, importa ou é cooperativa.', icone: 'briefcase' },
+  { valor: 'transportadora', rotulo: 'Transportadora', texto: 'Leva a carga até o porto com a própria frota.', icone: 'truck-side' },
+  { valor: 'terminal', rotulo: 'Terminal', texto: 'Recebe e descarrega os caminhões no porto.', icone: 'warehouse-alt' },
+  { valor: 'triagem', rotulo: 'Pátio de triagem', texto: 'Onde os caminhões esperam a chamada do terminal.', icone: 'parking' },
 ]
 const ETAPAS = ['Tipo', 'Dados', 'Local', 'Revisão']
 
@@ -91,16 +93,16 @@ async function enviar() {
 <template>
   <div class="cadastro">
     <div v-if="enviado" class="enviado" role="status">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+      <Icone nome="check" />
       <h1 id="t-cadastro">Pedido enviado</h1>
       <p>Quando o porto aprovar, o login e a senha chegam no email <strong>{{ comuns.email }}</strong>.</p>
-      <RouterLink to="/login" class="tp-botao">Ir para o login</RouterLink>
+      <Botao to="/login" texto="Ir para o login" />
     </div>
 
     <template v-else>
       <header>
         <h1 id="t-cadastro">Pedir cadastro</h1>
-        <RouterLink to="/login" class="tp-botao-linha peq voltar">← Já tem cadastro? Faça login</RouterLink>
+        <RouterLink to="/login" class="tp-botao-linha peq voltar"><Icone nome="arrow-small-left" class="align-middle" /> Já tem cadastro? Faça login</RouterLink>
         <ol class="passos" aria-label="Etapas do cadastro">
           <li v-for="(e, i) in ETAPAS" :key="e" :class="{ feito: i < etapa, atual: i === etapa }" :aria-current="i === etapa ? 'step' : undefined">
             <span class="num">{{ i + 1 }}</span>{{ e }}
@@ -114,7 +116,7 @@ async function enviar() {
           <legend>Que tipo de empresa você cadastra?</legend>
           <label v-for="t in TIPOS" :key="t.valor" class="tipo" :class="{ marcado: tipo === t.valor }">
             <input v-model="tipo" type="radio" name="tipo" :value="t.valor" class="sr-only" />
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icone" /></svg>
+            <Icone :nome="t.icone" />
             <span><strong>{{ t.rotulo }}</strong><small>{{ t.texto }}</small></span>
           </label>
         </fieldset>
@@ -172,7 +174,7 @@ async function enviar() {
         <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
         <div class="acoes">
           <button v-if="etapa > 0" type="button" class="tp-botao-linha" @click="(etapa--, (erro = ''))">Voltar</button>
-          <button class="tp-botao" :disabled="enviando">{{ etapa < 3 ? 'Continuar' : enviando ? 'Enviando…' : 'Enviar pedido' }}</button>
+          <Botao :texto="etapa < 3 ? 'Continuar' : enviando ? 'Enviando…' : 'Enviar pedido'" :disabled="enviando" />
         </div>
       </form>
       <p class="rodape">Já tem cadastro? <RouterLink to="/login" class="tp-link">Faça login</RouterLink></p>
@@ -281,15 +283,8 @@ h1 {
   outline: 2px solid var(--color-tinta);
   outline-offset: 2px;
 }
-.tipo svg {
-  flex: none;
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.tipo i {
+  font-size: 26px;
 }
 .tipo span {
   display: grid;
@@ -324,15 +319,15 @@ h1 {
   gap: 12px;
   padding-top: 10vh;
 }
-.enviado svg {
+.enviado i {
+  display: grid;
   width: 48px;
   height: 48px;
-  padding: 10px;
+  place-items: center;
   border-radius: 50%;
   background: var(--color-tinta);
-  fill: none;
-  stroke: #fff;
-  stroke-width: 2.4;
+  color: #fff;
+  font-size: 22px;
 }
 .enviado p {
   margin: 0 0 8px;

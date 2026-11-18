@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icone from '../../components/Icone.vue'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api, type Viagem, type Viagens } from '../../api'
@@ -58,7 +59,7 @@ const metricas = computed(() => [
             <SeloStatus :status="v.status" />
           </div>
           <p class="motorista" :class="{ 'tp-fraco': !v.motoristaId }">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20a7 7 0 0 1 14 0" /></svg>
+            <Icone nome="user" />
             {{ v.motoristaId ? v.motorista : 'Sem motorista' }}
           </p>
           <dl class="ficha">
@@ -135,13 +136,8 @@ const metricas = computed(() => [
   margin: 0;
   font-weight: 500;
 }
-.motorista svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
+.motorista i {
+  font-size: 18px;
 }
 .ficha {
   display: grid;

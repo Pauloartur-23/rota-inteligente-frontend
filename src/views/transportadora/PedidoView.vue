@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icone from '../../components/Icone.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api, type Membro, type Pedido, type Veiculo } from '../../api'
@@ -126,7 +127,7 @@ const quando = (d: string | null) => (d ? new Date(d).toLocaleString('pt-BR', { 
 
 <template>
   <PaginaTransp :titulo="p ? `Pedido ${p.codigo}` : 'Pedido'">
-    <template #sub><RouterLink to="/transportadora/pedidos" class="tp-link">← Todos os pedidos</RouterLink></template>
+    <template #sub><RouterLink to="/transportadora/pedidos" class="tp-link"><Icone nome="arrow-small-left" class="align-middle" /> Todos os pedidos</RouterLink></template>
     <template v-if="p && p.falta > 0" #acoes>
       <button type="button" class="tp-botao" @click="abrirRodizio">Montar rodízio</button>
       <button type="button" class="tp-botao-linha" @click="abrirDivisao">+ Um caminhão</button>

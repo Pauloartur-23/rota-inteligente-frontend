@@ -8,6 +8,7 @@ import { semMovimento } from '../animacoes'
 import Botao from '../components/Botao.vue'
 import FooterSite from '../components/FooterSite.vue'
 import NavSite from '../components/NavSite.vue'
+import VideoLoop from '../components/VideoLoop.vue'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -146,6 +147,16 @@ onBeforeUnmount(() => ctx?.revert())
             </div>
           </div>
         </div>
+              <div class="entra mx-auto mt-14 aspect-video max-w-[1180px] overflow-hidden rounded-[28px] bg-[#eef0f6] shadow-[0_30px_80px_rgb(20_30_60/0.12)]">
+          <VideoLoop nome="abertura-problema" />
+        </div>
+      </section>
+
+      <!-- Como funciona desta página (vídeo do Remotion) -->
+      <section class="px-4 pb-24 md:pb-32">
+        <div class="revela mx-auto aspect-video max-w-[1180px] overflow-hidden rounded-[28px] bg-[#eef0f6]">
+          <VideoLoop nome="como-problema" />
+        </div>
       </section>
 
       <!-- Curva horária interativa -->
@@ -271,7 +282,6 @@ onBeforeUnmount(() => ctx?.revert())
             </h2>
             <div class="mt-7 flex flex-wrap items-center justify-center gap-6">
               <Botao to="/como-funciona" texto="Explorar como funciona" />
-              <RouterLink to="/mapa" class="text-[17px] text-[#0066cc] hover:underline">Ir direto ao mapa ›</RouterLink>
             </div>
           </div>
         </div>

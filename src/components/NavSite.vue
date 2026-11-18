@@ -6,6 +6,11 @@ import gsap from 'gsap'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { semMovimento } from '../animacoes'
+import { inicioDo, useSessao } from '../stores/sessao'
+import Icone from './Icone.vue'
+
+const sessao = useSessao()
+sessao.carregar()
 
 type Grupo = { titulo: string; elevado?: boolean; links: { rotulo: string; href: string }[] }
 type Item = {
@@ -27,7 +32,6 @@ const ITENS: Item[] = [
         links: [
           { rotulo: 'Início', href: '/' },
           { rotulo: 'Como funciona em 4 passos', href: '/#como-funciona' },
-          { rotulo: 'Abrir o mapa ao vivo', href: '/mapa' },
         ],
       },
       {
@@ -137,26 +141,6 @@ const ITENS: Item[] = [
       },
     ],
   },
-  {
-    rotulo: 'Mapa ao vivo',
-    href: '/mapa',
-    resumo: { tag: 'MapLibre + deck.gl', numero: 'Tempo real', legenda: 'Acompanhe os caminhões 3D na BR-280.' },
-    grupos: [
-      {
-        titulo: 'Operação em tempo real',
-        elevado: true,
-        links: [{ rotulo: 'Abrir o mapa da operação', href: '/mapa' }],
-      },
-      {
-        titulo: 'Vistas da câmera',
-        links: [
-          { rotulo: 'Região Norte SC', href: '/mapa' },
-          { rotulo: 'Corredor BR-280', href: '/mapa' },
-          { rotulo: 'Berços e Pátio SFS', href: '/mapa' },
-        ],
-      },
-    ],
-  },
 ]
 
 const rota = useRoute()
@@ -246,9 +230,8 @@ const ehAtiva = (href: string) => rota.path === href
     <nav class="conteudo" aria-label="Site">
       <ul ref="lista" class="lista">
         <li class="item mr-auto md:mr-0">
-          <!-- O projeto ainda não tem nome nem logo: placeholder até decidirem -->
-          <RouterLink to="/" class="link" aria-label="Início" @click="fecharAgora">
-            <span class="grid h-[22px] w-11 place-items-center rounded border border-dashed border-black/25 text-[9px] text-black/50">Logo</span>
+          <RouterLink to="/" class="link gap-1.5" aria-label="Porto, início" @click="fecharAgora">
+            <img src="/logo.png" alt="" class="h-7 w-7 object-contain" />
           </RouterLink>
         </li>
         <li v-for="(it, i) in ITENS" :key="it.rotulo" class="item hidden md:block" @mouseenter="abrir(i)">
@@ -257,11 +240,14 @@ const ehAtiva = (href: string) => rota.path === href
           </RouterLink>
         </li>
         <li class="item hidden md:block" @mouseenter="agendarFechar">
-          <RouterLink to="/mapa" class="link" title="Ir para a operação" aria-label="Ir para o mapa ao vivo" @click="fecharAgora">
-            <svg width="15" height="44" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.6]">
-              <path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z" stroke-linecap="round" stroke-linejoin="round" />
-              <circle cx="12" cy="11" r="2.2" />
-            </svg>
+          <RouterLink
+            to="/login"
+            class="link"
+            title="Entrar"
+            aria-label="Entrar"
+            @click="fecharAgora"
+          >
+            <Icone nome="user" class="text-[15px]" />
           </RouterLink>
         </li>
         <li class="item md:hidden">
@@ -272,10 +258,7 @@ const ehAtiva = (href: string) => rota.path === href
             aria-label="Menu"
             @click="menuCelular = !menuCelular"
           >
-            <svg width="17" height="44" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.6]">
-              <path v-if="!menuCelular" d="M4 9h16M4 15h16" stroke-linecap="round" />
-              <path v-else d="M6 6l12 12M18 6L6 18" stroke-linecap="round" />
-            </svg>
+            <Icone :nome="menuCelular ? 'cross' : 'menu-burger'" class="text-[16px]" />
           </button>
         </li>
       </ul>
@@ -292,6 +275,15 @@ const ehAtiva = (href: string) => rota.path === href
             @click="fecharAgora"
           >
             {{ it.rotulo }}
+          </RouterLink>
+        </li>
+        <li>
+          <RouterLink
+            :to="sessao.usuario ? inicioDo(sessao.usuario.perfil) : '/login'"
+            class="block py-1.5 font-display text-[24px] font-semibold tracking-[-0.01em] text-[#0066cc]"
+            @click="fecharAgora"
+          >
+            {{ sessao.usuario ? 'Minha área' : 'Entrar' }}
           </RouterLink>
         </li>
       </ul>
@@ -316,15 +308,6 @@ const ehAtiva = (href: string) => rota.path === href
             </li>
           </ul>
         </div>
-
-        <!-- Card resumo limpo à direita do flyout -->
-        <RouterLink :to="it.href" class="flyout-card anima" @click="fecharAgora">
-          <span class="text-[11px] font-semibold text-[#6e6e73]">{{ it.resumo.tag }}</span>
-          <span class="num mt-auto font-display text-[34px] leading-none font-semibold tracking-[-0.02em] text-[#1d1d1f]">
-            {{ it.resumo.numero }}
-          </span>
-          <span class="mt-2 text-[13px] leading-snug text-[#6e6e73]">{{ it.resumo.legenda }}</span>
-        </RouterLink>
       </div>
     </div>
   </header>
@@ -353,7 +336,7 @@ const ehAtiva = (href: string) => rota.path === href
 .conteudo {
   position: relative;
   z-index: 2;
-  max-width: 980px;
+  max-width: 680px; /* barra mais estreita: tudo mais perto, logo e perfil incluídos */
   height: 44px;
   margin: 0 auto;
   padding: 0 22px;
@@ -469,22 +452,6 @@ const ehAtiva = (href: string) => rota.path === href
 }
 .flyout-conteudo:has(.sublink:hover) .sublink:hover {
   color: #000;
-}
-
-.flyout-card {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  width: 230px;
-  height: 210px;
-  margin-left: auto;
-  padding: 20px;
-  border-radius: 20px;
-  background: #f0f0f3;
-  transition: background 0.25s ease;
-}
-.flyout-card:hover {
-  background: #e6e6eb;
 }
 
 .cortina {

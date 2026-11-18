@@ -8,6 +8,7 @@ import { semMovimento } from '../animacoes'
 import Botao from '../components/Botao.vue'
 import FooterSite from '../components/FooterSite.vue'
 import NavSite from '../components/NavSite.vue'
+import VideoLoop from '../components/VideoLoop.vue'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -115,6 +116,16 @@ onBeforeUnmount(() => ctx?.revert())
             Nenhuma empresa fura a fila cadastrando primeiro.
             <span class="text-[#1d1d1f]">O direito de chegada acompanha matematicamente o quanto de carga falta embarcar em cada navio.</span>
           </p>
+        </div>
+              <div class="entra mx-auto mt-14 aspect-video max-w-[1180px] overflow-hidden rounded-[28px] bg-[#eef0f6] shadow-[0_30px_80px_rgb(20_30_60/0.12)]">
+          <VideoLoop nome="abertura-como-funciona" />
+        </div>
+      </section>
+
+      <!-- Como funciona desta página (vídeo do Remotion) -->
+      <section class="px-4 pb-24 md:pb-32">
+        <div class="revela mx-auto aspect-video max-w-[1180px] overflow-hidden rounded-[28px] bg-[#eef0f6]">
+          <VideoLoop nome="como-como-funciona" />
         </div>
       </section>
 
@@ -341,7 +352,6 @@ onBeforeUnmount(() => ctx?.revert())
             <p class="text-[21px] font-semibold text-[#f5f5f7]">Quer ver quem opera cada etapa na prática?</p>
             <div class="mt-6 flex flex-wrap items-center justify-center gap-6">
               <Botao to="/perfis" texto="Conhecer os perfis" claro />
-              <RouterLink to="/mapa" class="text-[17px] text-[#66b2ff] hover:underline">Ver no mapa ao vivo ›</RouterLink>
             </div>
           </div>
         </div>

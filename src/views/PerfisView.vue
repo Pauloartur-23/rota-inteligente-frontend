@@ -11,6 +11,7 @@ import InterfaceCarrossel from '../components/InterfaceCarrossel.vue'
 import InterfacePainel from '../components/InterfacePainel.vue'
 import NavSite from '../components/NavSite.vue'
 import type { PerfilId } from '../conteudo'
+import VideoLoop from '../components/VideoLoop.vue'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -127,6 +128,16 @@ onBeforeUnmount(() => ctx?.revert())
           <InterfaceCarrossel v-if="celular" class="mt-6" :perfil="ABAS[aba].id" />
           <InterfacePainel v-else class="mt-8" :perfil="ABAS[aba].id" />
         </div>
+              <div class="entra mx-auto mt-14 aspect-video max-w-[1180px] overflow-hidden rounded-[28px] bg-[#eef0f6] shadow-[0_30px_80px_rgb(20_30_60/0.12)]">
+          <VideoLoop nome="abertura-perfis" />
+        </div>
+      </section>
+
+      <!-- Como funciona desta página (vídeo do Remotion) -->
+      <section class="px-4 pb-24 md:pb-32">
+        <div class="revela mx-auto aspect-video max-w-[1180px] overflow-hidden rounded-[28px] bg-[#eef0f6]">
+          <VideoLoop nome="como-perfis" />
+        </div>
       </section>
 
       <!-- Detalhamento dos 6 atores -->
@@ -207,7 +218,6 @@ onBeforeUnmount(() => ctx?.revert())
             </h2>
             <div class="mt-7 flex flex-wrap items-center justify-center gap-6">
               <Botao to="/transparencia" texto="Ver painel de transparência" />
-              <RouterLink to="/mapa" class="text-[17px] text-[#0066cc] hover:underline">Abrir o mapa ao vivo ›</RouterLink>
             </div>
           </div>
         </div>

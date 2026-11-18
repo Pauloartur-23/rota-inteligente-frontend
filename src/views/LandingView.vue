@@ -5,7 +5,9 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { semMovimento, useMedia } from '../animacoes'
 import Botao from '../components/Botao.vue'
+import Icone from '../components/Icone.vue'
 import FooterSite from '../components/FooterSite.vue'
+import VideoLoop from '../components/VideoLoop.vue'
 import GaleriaPassos from '../components/GaleriaPassos.vue'
 import HeroCards from '../components/HeroCards.vue'
 import HeroCelular from '../components/HeroCelular.vue'
@@ -65,7 +67,7 @@ onBeforeUnmount(() => ctx?.revert())
           O caminhão não espera na estrada.
         </h1>
         <div class="hero-entra mt-8 flex items-center justify-center gap-6">
-          <Botao to="/mapa" texto="Ver o mapa ao vivo" />
+          <Botao to="/login" texto="Entrar" />
           <a href="#como-funciona" class="text-[17px] text-[#0066cc] hover:underline">Como funciona ›</a>
         </div>
         <HeroCelular v-if="celular" class="-mx-4 mt-8 w-[calc(100%+2rem)]" />
@@ -131,14 +133,7 @@ onBeforeUnmount(() => ctx?.revert())
                   @click="aberto = aberto === i ? -1 : i"
                 >
                   {{ d.titulo }}
-                  <svg
-                    class="size-5 shrink-0 text-[#0066cc] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                    :class="aberto === i && 'rotate-45'"
-                    viewBox="0 0 20 20"
-                    aria-hidden="true"
-                  >
-                    <path d="M10 3v14M3 10h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                  </svg>
+                  <Icone nome="plus" class="shrink-0 text-[20px] text-[#0066cc] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" :class="aberto === i && 'rotate-45'" />
                 </button>
               </h3>
               <div
@@ -162,7 +157,10 @@ onBeforeUnmount(() => ctx?.revert())
       <section class="px-4 py-24 text-center md:py-32">
         <h2 class="revela mx-auto max-w-[760px] text-[40px] leading-[1.08] font-display font-semibold tracking-[-0.01em] md:text-[56px]">Veja a operação ao vivo.</h2>
         <p class="revela mx-auto mt-4 max-w-[560px] text-[19px] text-black/60">Caminhões saindo na hora certa, do interior até o porto, em tempo real.</p>
-        <div class="revela mt-8"><Botao to="/mapa" texto="Abrir o mapa" /></div>
+        <div class="revela mt-8"><Botao to="/login" texto="Entrar" /></div>
+        <div class="revela mx-auto mt-14 aspect-video max-w-[1180px] overflow-hidden rounded-[28px] bg-[#eef0f6]">
+          <VideoLoop nome="frota" />
+        </div>
       </section>
     </main>
 

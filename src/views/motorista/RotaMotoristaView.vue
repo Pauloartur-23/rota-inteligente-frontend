@@ -13,6 +13,7 @@ import { RouterLink } from 'vue-router'
 import { api, type Caminhao, type LngLat, type StatusCaminhao } from '../../api'
 import { camadasDosCaminhoes } from '../../caminhao3d'
 import MapaBase from '../../components/MapaBase.vue'
+import Icone from '../../components/Icone.vue'
 import { usarMovimento } from '../../movimento'
 import { chaveIds, hora, minutos } from '../../status'
 import { useOperacao } from '../../stores/operacao'
@@ -181,9 +182,9 @@ watch(
   },
 )
 const TIPO = {
-  transito: { rotulo: 'Trânsito', icone: 'M3 17h18M5 17V9l3-4h8l3 4v8M7 13h2M15 13h2' },
-  acidente: { rotulo: 'Acidente', icone: 'M12 3l9 16H3zM12 10v4M12 17h.01' },
-  perigo: { rotulo: 'Perigo', icone: 'M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z' },
+  transito: { rotulo: 'Trânsito', icone: 'traffic-light' },
+  acidente: { rotulo: 'Acidente', icone: 'car-crash' },
+  perigo: { rotulo: 'Perigo', icone: 'triangle-warning' },
 } as const
 watch(
   () => [pronto.value, alertas.value],
@@ -194,7 +195,7 @@ watch(
       const el = document.createElement('div')
       el.className = 'alerta-via'
       el.title = `${TIPO[a.tipo].rotulo} · ${hora(a.criadoEm)}`
-      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TIPO[a.tipo].icone}"/></svg>`
+      el.innerHTML = `<i class="fi-rr-${TIPO[a.tipo].icone}" aria-hidden="true"></i>`
       return new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([a.lng, a.lat]).addTo(mapa!)
     })
   },
@@ -264,7 +265,7 @@ const detalhes = ref(false)
       <!-- Faixa de navegação -->
       <div class="faixa" aria-live="polite">
         <div class="destino">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 18-7-4-7 4z" /></svg>
+          <Icone nome="navigation" />
           <div>
             <p class="r">Siga para</p>
             <p class="lugar">{{ proximo }}</p>
@@ -280,7 +281,7 @@ const detalhes = ref(false)
       <!-- Controles da câmera -->
       <div class="camera">
         <button v-if="!seguindo" type="button" class="tp-botao" @click="recentralizar">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" /></svg>
+          <Icone nome="location-crosshairs" />
           Recentralizar
         </button>
         <button type="button" class="tp-botao" @click="verRotaToda">Ver rota toda</button>
@@ -289,7 +290,7 @@ const detalhes = ref(false)
       <!-- Avisar na estrada -->
       <div class="avisar" role="group" aria-label="Avisar na estrada">
         <button v-for="(t, k) in TIPO" :key="k" type="button" class="redondo" :disabled="!!avisando || !aqui" :aria-label="`Avisar ${t.rotulo.toLowerCase()} aqui`" @click="avisar(k)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icone" /></svg>
+          <Icone :nome="t.icone" />
           <span>{{ t.rotulo }}</span>
         </button>
       </div>
@@ -327,7 +328,7 @@ const detalhes = ref(false)
             </li>
           </ul>
         </section>
-        <RouterLink to="/motorista" class="tp-link">← Voltar para Hoje</RouterLink>
+        <RouterLink to="/motorista" class="tp-link"><Icone nome="arrow-small-left" class="align-middle" /> Voltar para Hoje</RouterLink>
       </div>
     </aside>
   </div>
@@ -371,11 +372,9 @@ const detalhes = ref(false)
   gap: 12px;
   min-width: 0;
 }
-.destino svg {
+.destino i {
   flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  fill: #fff;
+  font-size: 30px;
 }
 .destino p {
   margin: 0;
@@ -417,13 +416,8 @@ const detalhes = ref(false)
   flex-wrap: wrap;
   gap: 8px;
 }
-.camera svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
+.camera i {
+  font-size: 18px;
 }
 .avisar {
   position: absolute;
@@ -459,14 +453,8 @@ const detalhes = ref(false)
 .redondo:disabled {
   opacity: 0.5;
 }
-.redondo svg {
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.redondo i {
+  font-size: 26px;
 }
 .toast {
   position: absolute;
@@ -588,13 +576,8 @@ h2 {
   background: #000;
   box-shadow: 0 3px 10px rgb(0 0 0 / 0.3);
 }
-.alerta-via svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: #fff;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.alerta-via i {
+  font-size: 18px;
+  color: #fff;
 }
 </style>

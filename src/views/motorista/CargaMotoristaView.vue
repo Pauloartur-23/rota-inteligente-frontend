@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icone from '../../components/Icone.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api } from '../../api'
@@ -16,7 +17,7 @@ const etapas = ['Designado pelo operador', 'Janela no terminal marcada', 'Saída
 
 <template>
   <PaginaTransp :titulo="c ? `${c.pedido.origem} → porto` : 'Viagem'">
-    <template #sub><RouterLink to="/motorista/viagens" class="tp-link">← Minhas viagens</RouterLink></template>
+    <template #sub><RouterLink to="/motorista/viagens" class="tp-link"><Icone nome="arrow-small-left" class="align-middle" /> Minhas viagens</RouterLink></template>
     <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
 
     <template v-if="c">

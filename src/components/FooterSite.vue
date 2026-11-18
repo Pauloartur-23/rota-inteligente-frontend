@@ -3,6 +3,7 @@
 // uma linha de "mais formas", divisória e copyright. Texto de 12 px, fundo #f5f5f7, até 980 px.
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import Icone from './Icone.vue'
 
 type Link = { rotulo: string; href?: string }
 type Grupo = { titulo: string; links: Link[]; texto?: boolean }
@@ -20,7 +21,6 @@ const COLUNAS: Grupo[][] = [
         { rotulo: 'Como funciona', href: '/como-funciona' },
         { rotulo: 'Para quem', href: '/perfis' },
         { rotulo: 'Transparência', href: '/transparencia' },
-        { rotulo: 'Mapa ao vivo', href: '/mapa' },
       ],
     },
   ],
@@ -46,7 +46,6 @@ const COLUNAS: Grupo[][] = [
     {
       titulo: 'Operação ao vivo',
       links: [
-        { rotulo: 'Abrir o mapa', href: '/mapa' },
         { rotulo: 'Simulador de cotas', href: '/como-funciona#simulador' },
         { rotulo: 'Rota com trânsito', href: '/como-funciona#rotas' },
         { rotulo: 'Situação dos terminais', href: '/transparencia#terminais' },
@@ -85,16 +84,14 @@ const ano = new Date().getFullYear()
     <div class="mx-auto max-w-[980px] pt-5 pb-6">
       <!-- Breadcrumb dinâmico estilo Apple -->
       <nav aria-label="Caminho" class="flex items-center gap-2 border-b border-[#d2d2d7] pb-3 md:border-0 md:pb-0">
-        <RouterLink to="/" class="grid h-[18px] w-9 place-items-center rounded border border-dashed border-black/25 text-[8px] text-black/50" aria-label="Início">Logo</RouterLink>
-        <svg class="size-2.5 text-[#86868b]" viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M3 1.5 6.5 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.2" />
-        </svg>
+        <RouterLink to="/" class="flex items-center" aria-label="Porto, início">
+          <img src="/logo.png" alt="" class="h-6 w-6 object-contain" />
+        </RouterLink>
+        <Icone nome="angle-small-right" class="text-[14px] text-[#86868b]" />
         <RouterLink v-if="paginaAtual" to="/" class="text-[#424245] hover:underline">Início</RouterLink>
         <span v-else class="text-[#424245]">Início</span>
         <template v-if="paginaAtual">
-          <svg class="size-2.5 text-[#86868b]" viewBox="0 0 10 10" aria-hidden="true">
-            <path d="M3 1.5 6.5 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.2" />
-          </svg>
+          <Icone nome="angle-small-right" class="text-[14px] text-[#86868b]" />
           <span class="text-[#1d1d1f] font-medium">{{ paginaAtual }}</span>
         </template>
       </nav>
@@ -111,14 +108,7 @@ const ano = new Date().getFullYear()
                 @click="alternar(g.titulo)"
               >
                 {{ g.titulo }}
-                <svg
-                  class="size-3 text-[#86868b] transition-transform duration-300 md:hidden"
-                  :class="aberto === g.titulo && 'rotate-180'"
-                  viewBox="0 0 12 12"
-                  aria-hidden="true"
-                >
-                  <path d="M2 4.5 6 8l4-3.5" fill="none" stroke="currentColor" stroke-width="1.3" />
-                </svg>
+                <Icone nome="angle-small-down" class="text-[16px] text-[#86868b] transition-transform duration-300 md:hidden" :class="aberto === g.titulo && 'rotate-180'" />
               </button>
             </h3>
             <ul class="pb-3 pl-3.5 md:block md:p-0" :class="aberto === g.titulo ? 'block' : 'hidden'">
@@ -133,14 +123,15 @@ const ano = new Date().getFullYear()
 
       <!-- Mais formas -->
       <p class="mt-5 md:mt-8">
-        Explore o protótipo: <RouterLink to="/mapa" class="text-[#0066cc] underline hover:no-underline">abrir o mapa ao vivo</RouterLink> ou
-        <RouterLink to="/como-funciona#simulador" class="text-[#0066cc] underline hover:no-underline">testar o simulador de cotas</RouterLink>.
+        Explore o protótipo: <RouterLink to="/como-funciona#simulador" class="text-[#0066cc] underline hover:no-underline">teste o simulador de cotas</RouterLink>.
       </p>
 
       <!-- Copyright -->
       <div class="mt-4 flex flex-col gap-2 border-t border-[#d2d2d7] pt-3.5 md:flex-row md:items-center md:gap-8">
         <p>Copyright © {{ ano }}. Protótipo do Hackathon de São Francisco do Sul.</p>
-        <p class="text-[#424245] md:ml-auto">São Francisco do Sul (SC)</p>
+        <p class="text-[#424245] md:ml-auto">
+          Ícones: <a href="https://www.flaticon.com/uicons" target="_blank" rel="noopener" class="underline hover:no-underline">Flaticon</a> · São Francisco do Sul (SC)
+        </p>
       </div>
     </div>
   </footer>

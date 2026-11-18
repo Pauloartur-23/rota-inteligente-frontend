@@ -6,6 +6,7 @@ import gsap from 'gsap'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { aoAparecer, molaSuave, semMovimento, useEscala } from '../animacoes'
 import { HERO_CARDS } from '../conteudo'
+import VideoLoop from './VideoLoop.vue'
 
 const CARDS = HERO_CARDS
 
@@ -90,8 +91,8 @@ onBeforeUnmount(() => {
         >
           <div class="sombra" />
           <div :data-card="i" class="absolute inset-0 [transform-style:preserve-3d]">
-            <div class="face" :style="{ background: `linear-gradient(160deg, ${c.tom} 0%, #f4f6f8 100%)` }">
-              <span class="numero">{{ i + 1 }}</span>
+            <div class="face">
+              <VideoLoop :nome="`hero-${i + 1}`" :loop="false" />
               <span class="rotulo" :class="i === 2 ? 'top-3 left-1/2 -translate-x-1/2' : 'bottom-3 left-3'">{{ c.rotulo }}</span>
             </div>
             <!-- Espessura do card na vista de perfil (como a lateral do aparelho) -->
@@ -108,17 +109,9 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  background: #fff;
   border-radius: 24px;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06);
-}
-.numero {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 110px;
-  font-weight: 700;
-  color: rgb(0 0 0 / 0.05);
 }
 .rotulo {
   position: absolute;

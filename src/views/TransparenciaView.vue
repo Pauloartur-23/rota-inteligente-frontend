@@ -6,8 +6,10 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { semMovimento } from '../animacoes'
 import Botao from '../components/Botao.vue'
+import Icone from '../components/Icone.vue'
 import FooterSite from '../components/FooterSite.vue'
 import NavSite from '../components/NavSite.vue'
+import VideoLoop from '../components/VideoLoop.vue'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -124,6 +126,16 @@ onBeforeUnmount(() => ctx?.revert())
             Prefeitura, porto, empresas e população enxergam a mesma verdade operacional.
             <span class="text-[#1d1d1f]">Cada janela liberada tem cálculo aberto e auditável.</span>
           </p>
+        </div>
+              <div class="entra mx-auto mt-14 aspect-video max-w-[1180px] overflow-hidden rounded-[28px] bg-[#eef0f6] shadow-[0_30px_80px_rgb(20_30_60/0.12)]">
+          <VideoLoop nome="abertura-transparencia" />
+        </div>
+      </section>
+
+      <!-- Como funciona desta página (vídeo do Remotion) -->
+      <section class="px-4 pb-24 md:pb-32">
+        <div class="revela mx-auto aspect-video max-w-[1180px] overflow-hidden rounded-[28px] bg-[#eef0f6]">
+          <VideoLoop nome="como-transparencia" />
         </div>
       </section>
 
@@ -273,14 +285,7 @@ onBeforeUnmount(() => ctx?.revert())
                   @click="faqAberto = faqAberto === i ? -1 : i"
                 >
                   {{ item.p }}
-                  <svg
-                    class="size-5 shrink-0 text-[#0066cc] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                    :class="faqAberto === i && 'rotate-45'"
-                    viewBox="0 0 20 20"
-                    aria-hidden="true"
-                  >
-                    <path d="M10 3v14M3 10h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                  </svg>
+                  <Icone nome="plus" class="shrink-0 text-[20px] text-[#0066cc] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" :class="faqAberto === i && 'rotate-45'" />
                 </button>
               </h3>
               <div
@@ -302,7 +307,7 @@ onBeforeUnmount(() => ctx?.revert())
               Pronto para acompanhar a operação em tempo real?
             </h2>
             <div class="mt-7">
-              <Botao to="/mapa" texto="Abrir o mapa ao vivo" />
+              <Botao to="/login" texto="Entrar" />
             </div>
           </div>
         </div>

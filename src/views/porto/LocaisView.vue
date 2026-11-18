@@ -8,6 +8,7 @@ import * as maplibregl from 'maplibre-gl'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref, shallowRef, watch, watchEffect } from 'vue'
 import { api, type LngLat, type Locais, type Trajeto } from '../../api'
+import Icone from '../../components/Icone.vue'
 import MapaBase from '../../components/MapaBase.vue'
 import { camadasDosLocais, chaveDosLocais, ICONES, LUZES, marcadoresDaOperacao, ROTULO_LOCAL, type TipoLocal } from '../../marcadores'
 import { hora, minutos } from '../../status'
@@ -195,16 +196,16 @@ const nomeTriagem = computed(() => new Map(locais.value?.triagens.map((t) => [t.
 </script>
 
 <template>
-  <div class="flex h-full min-h-[680px] flex-col gap-4 xl:flex-row">
+  <div class="flex h-full min-h-[680px] flex-col gap-4 md:flex-row">
     <!-- Lista -->
-    <section class="sem-barra flex w-full shrink-0 flex-col gap-4 overflow-y-auto xl:w-[420px]">
+    <section class="sem-barra flex w-full shrink-0 flex-col gap-4 overflow-y-auto md:w-[360px] lg:w-[420px]">
       <header>
         <h1 class="text-[22px] font-bold">Locais</h1>
         <p class="text-[14px] text-tinta-2">Onde fica cada um. As rotas saem daqui: origem → pátio de triagem → terminal.</p>
       </header>
 
       <p v-if="aviso" class="flex items-center justify-between gap-3 rounded-lg bg-fundo-2 px-4 py-3 text-[14px]" role="status">
-        {{ aviso }}<button class="text-tinta-3" aria-label="Fechar aviso" @click="aviso = ''">×</button>
+        {{ aviso }}<button class="text-tinta-3" aria-label="Fechar aviso" @click="aviso = ''"><Icone nome="cross-small" class="text-[18px]" /></button>
       </p>
       <p v-if="erro" class="rounded-lg bg-perigo-fundo px-4 py-3 text-[14px] text-perigo" role="alert">{{ erro }}</p>
 
@@ -248,7 +249,7 @@ const nomeTriagem = computed(() => new Map(locais.value?.triagens.map((t) => [t.
 
       <!-- Porto -->
       <div v-if="locais" class="flex flex-col gap-1">
-        <p class="rotulo flex items-center gap-2"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path :d="ICONES.porto" /></svg>{{ ROTULO_LOCAL.porto }}</p>
+        <p class="rotulo flex items-center gap-2"><Icone :nome="ICONES.porto" class="ico" />{{ ROTULO_LOCAL.porto }}</p>
         <button class="linha-local" @click="irPara(locais.porto.lat, locais.porto.lng)">
           <span class="flex-1 font-medium">{{ locais.porto.nome }}</span><span class="text-[12px] text-tinta-3">ponto fixo</span>
         </button>
@@ -256,7 +257,7 @@ const nomeTriagem = computed(() => new Map(locais.value?.triagens.map((t) => [t.
 
       <!-- Triagens -->
       <div v-if="locais" class="flex flex-col gap-1">
-        <p class="rotulo flex items-center gap-2"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path :d="ICONES.triagem" /></svg>Pátios de triagem</p>
+        <p class="rotulo flex items-center gap-2"><Icone :nome="ICONES.triagem" class="ico" />Pátios de triagem</p>
         <div v-for="t in locais.triagens" :key="t.id" class="linha-local">
           <button class="flex-1 text-left" @click="irPara(t.lat, t.lng)">
             <span class="block font-medium">{{ t.nome }}</span>
@@ -269,7 +270,7 @@ const nomeTriagem = computed(() => new Map(locais.value?.triagens.map((t) => [t.
 
       <!-- Terminais -->
       <div v-if="locais" class="flex flex-col gap-1">
-        <p class="rotulo flex items-center gap-2"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path :d="ICONES.terminal" /></svg>Terminais</p>
+        <p class="rotulo flex items-center gap-2"><Icone :nome="ICONES.terminal" class="ico" />Terminais</p>
         <div v-for="t in locais.terminais" :key="t.id" class="linha-local flex-wrap">
           <button class="min-w-[160px] flex-1 text-left" @click="irPara(t.lat, t.lng)">
             <span class="block font-medium">{{ t.nome }}</span>
@@ -285,7 +286,7 @@ const nomeTriagem = computed(() => new Map(locais.value?.triagens.map((t) => [t.
 
       <!-- Transportadoras -->
       <div v-if="locais" class="flex flex-col gap-1">
-        <p class="rotulo flex items-center gap-2"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path :d="ICONES.transportadora" /></svg>Transportadoras (garagem)</p>
+        <p class="rotulo flex items-center gap-2"><Icone :nome="ICONES.transportadora" class="ico" />Transportadoras (garagem)</p>
         <div v-for="t in locais.transportadoras" :key="t.id" class="linha-local">
           <button class="flex-1 text-left" @click="irPara(t.lat, t.lng)">
             <span class="block font-medium">{{ t.nome }}</span>
@@ -305,7 +306,7 @@ const nomeTriagem = computed(() => new Map(locais.value?.triagens.map((t) => [t.
       <!-- Legenda -->
       <ul class="cartao-flutuante absolute bottom-3 left-3 z-10 flex flex-col gap-1.5 p-3 text-[12px]">
         <li v-for="t in (['porto', 'terminal', 'triagem', 'transportadora'] as const)" :key="t" class="flex items-center gap-2">
-          <span :class="`mk-ico mk-ico-${t}`" class="ring-1 ring-borda"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONES[t]" /></svg></span>{{ ROTULO_LOCAL[t] }}
+          <span :class="`mk-ico mk-ico-${t}`" class="ring-1 ring-borda"><i :class="`fi-rr-${ICONES[t]}`" aria-hidden="true" /></span>{{ ROTULO_LOCAL[t] }}
         </li>
         <li class="flex items-center gap-2"><span class="h-1 w-6 rounded bg-[#276ef1]" />Origem → triagem</li>
         <li class="flex items-center gap-2"><span class="h-1 w-6 rounded bg-sucesso" />Triagem → terminal</li>
@@ -326,12 +327,6 @@ const nomeTriagem = computed(() => new Map(locais.value?.triagens.map((t) => [t.
   font-size: 14px;
 }
 .ico {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  font-size: 14px;
 }
 </style>

@@ -6,29 +6,25 @@ import { ScenegraphLayer } from '@deck.gl/mesh-layers'
 import * as maplibregl from 'maplibre-gl'
 import type { EstadoMapa, LngLat, Triagem } from './api'
 
-/** Ícones de traço 24×24 (mesmo estilo da navegação). */
+/** Ícones do Flaticon (nomes UIcons) de cada tipo de local. */
 export const ICONES = {
-  porto: 'M12 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 7v14M8 10h8M5 13a7 7 0 0 0 14 0',
-  terminal: 'M3 21h18M5 21V11h5v10M10 15h9v6M7 11V4l10 3M17 7v5',
-  triagem: 'M4 21V5M4 5h11l-2 3.5L15 12H4M9 21v-5h6v5',
-  transportadora: 'M2 7h11v9H2zM13 10h4.5l3.5 3.5V16h-8M6 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01',
-  cliente: 'M3 21V9l9-5 9 5v12M3 21h18M8 21v-6h8v6M8 12h8',
+  porto: 'anchor',
+  terminal: 'warehouse-alt',
+  triagem: 'parking',
+  transportadora: 'truck-side',
+  cliente: 'briefcase',
 } as const
 export type TipoLocal = keyof typeof ICONES
 
 export const ROTULO_LOCAL: Record<TipoLocal, string> = { porto: 'Porto', terminal: 'Terminal', triagem: 'Pátio de triagem', transportadora: 'Transportadora', cliente: 'Cliente' }
 
-const NS = 'http://www.w3.org/2000/svg'
 export function icone(tipo: TipoLocal) {
-  const s = document.createElementNS(NS, 'svg')
-  s.setAttribute('viewBox', '0 0 24 24')
-  s.setAttribute('aria-hidden', 'true')
-  const p = document.createElementNS(NS, 'path')
-  p.setAttribute('d', ICONES[tipo])
-  s.append(p)
+  const i = document.createElement('i')
+  i.className = `fi-rr-${ICONES[tipo]}`
+  i.setAttribute('aria-hidden', 'true')
   const bola = document.createElement('span')
   bola.className = `mk-ico mk-ico-${tipo}`
-  bola.append(s)
+  bola.append(i)
   return bola
 }
 
