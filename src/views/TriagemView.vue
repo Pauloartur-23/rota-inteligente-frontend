@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Páginas da conta de triagem (a rota escolhe a seção): /triagem mostra quem chegou e quem está a caminho;
-// /triagem/vagas mostra as vagas de atendimento (chamar, liberar, pausar, indisponível).
+// /triagem/vagas mostra o leitor do QR do motorista (entrada na vaga livre) e as vagas (liberar, pausar, indisponível).
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, type Caminhao, type EstadoVaga } from '../api'
+import QrLeitor from '../components/QrLeitor.vue'
 import { useOperacao } from '../stores/operacao'
 import { EM_VIAGEM, hora, minutos, previsaoChegada } from '../status'
 
@@ -64,7 +65,22 @@ async function enviar(chave: string, caminho: string, corpo?: unknown) {
   }
 }
 const liberar = (c: Caminhao) => enviar(`c${c.id}`, `/triagens/${triagem.value!.id}/liberar/${c.id}`)
-const chamar = (i: number) => enviar(`v${i}`, `/triagens/${triagem.value!.id}/vagas/${i}/chamar`)
+
+// Entrada: o QR lido põe o caminhão na primeira vaga livre
+const entrada = ref<string | null>(null)
+async function ler(codigo: string) {
+  entrada.value = null
+  erro.value = null
+  enviando.value = 'qr'
+  try {
+    const r = await api.post<{ placa: string; vaga: number }>(`/triagens/${triagem.value!.id}/ler`, { codigo })
+    entrada.value = `${r.placa} entrou na vaga ${r.vaga + 1}`
+  } catch (e) {
+    erro.value = (e as Error).message
+  } finally {
+    enviando.value = null
+  }
+}
 const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${triagem.value!.id}/vagas/${i}`, { estado })
 </script>
 
@@ -104,8 +120,14 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
         </section>
 
         <section v-if="secao === 'vagas'" aria-labelledby="t-vagas">
+          <div class="mb-6 rounded-xl bg-fundo p-4">
+            <h2 class="mb-1 text-[18px] font-bold">Entrada pelo QR</h2>
+            <p class="mb-3 text-[13px] text-tinta-3">Leia o QR do motorista: o caminhão vai para a primeira vaga livre.</p>
+            <QrLeitor :ocupado="enviando === 'qr'" @codigo="ler" />
+            <p v-if="entrada" role="status" class="mt-3 rounded-lg bg-sucesso-fundo px-4 py-3 text-[14px] font-medium text-sucesso">{{ entrada }}</p>
+            <p v-if="erro" role="alert" class="mt-3 rounded-lg bg-perigo-fundo px-4 py-3 text-[14px] text-perigo">{{ erro }}</p>
+          </div>
           <h2 id="t-vagas" class="mb-3 text-[18px] font-bold">Vagas de atendimento</h2>
-          <p v-if="erro" role="alert" class="mb-3 rounded-lg bg-perigo-fundo px-4 py-3 text-[14px] text-perigo">{{ erro }}</p>
           <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <article
               v-for="v in vagas"
@@ -143,13 +165,8 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
               </template>
 
               <template v-else-if="v.situacao === 'livre'">
-                <p class="text-[14px] text-tinta-3">
-                  {{ naFila.length ? `${naFila.length} aguardando vaga. O próximo é ${naFila[0].placa}.` : 'Ninguém aguardando vaga.' }}
-                </p>
-                <button type="button" class="botao mt-auto h-12 w-full text-[16px]" :disabled="!naFila.length || enviando === `v${v.i}`" @click="chamar(v.i)">
-                  {{ enviando === `v${v.i}` ? 'Chamando…' : 'Chamar próximo' }}
-                </button>
-                <div class="grid grid-cols-2 gap-2">
+                <p class="text-[14px] text-tinta-3">Recebe o próximo motorista que tiver o QR lido.</p>
+                <div class="mt-auto grid grid-cols-2 gap-2">
                   <button type="button" class="botao-2" :disabled="enviando === `v${v.i}`" @click="marcar(v.i, 'pausada')">Pausar</button>
                   <button type="button" class="botao-2" :disabled="enviando === `v${v.i}`" @click="marcar(v.i, 'indisponivel')">Indisponível</button>
                 </div>
