@@ -32,6 +32,7 @@ onMounted(carregar)
 let mapa: maplibregl.Map | null = null
 let overlay: MapboxOverlay | null = null
 const pronto = ref(false)
+const zoom = ref(9.4)
 let marcadores: ReturnType<typeof marcadoresDaOperacao> | null = null
 
 watch(
@@ -120,7 +121,7 @@ const COR_TRECHO: Record<string, [number, number, number, number]> = { origem: [
 const camadas = computed(() => {
   const e = estado.value
   if (!e) return []
-  const out: Layer[] = [...camadasDosLocais(e, 'locais')]
+  const out: Layer[] = [...camadasDosLocais(e, 'locais', zoom.value)]
   if (trajeto.value)
     out.push(
       new PathLayer<Trajeto['trechos'][number]>({
@@ -180,7 +181,10 @@ function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
   overlay.setProps({ effects: [LUZES] }) // modelos 3D do porto/terminais
   m.on('click', aoClicarMapa)
   // aqui todo local aparece em qualquer zoom (sem zoom-regional); de muito longe fica só o ícone
-  const aoZoom = () => m.getContainer().classList.toggle('zoom-longe', m.getZoom() < 8.8)
+  const aoZoom = () => {
+    zoom.value = m.getZoom() // os modelos do porto encolhem para não se cobrir
+    m.getContainer().classList.toggle('zoom-longe', m.getZoom() < 8.8)
+  }
   m.on('zoom', aoZoom)
   aoZoom()
   pronto.value = true

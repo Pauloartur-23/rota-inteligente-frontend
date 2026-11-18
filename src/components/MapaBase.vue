@@ -7,6 +7,8 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type { LngLat } from '../api'
 
 const ESTILO = 'https://tiles.openfreemap.org/styles/positron'
+/** Inclinação inicial dos mapas (graus): vista 3D em vez de reto de cima. */
+const INCLINACAO = 45
 // Brasil (extremos: -74,0 a -34,8 de longitude, -33,8 a 5,3 de latitude) com ~2° de folga
 const BRASIL: maplibregl.LngLatBoundsLike = [
   [-76, -36],
@@ -61,6 +63,7 @@ onMounted(() => {
       center: props.centro,
       zoom: props.zoom,
       maxPitch: 70,
+      pitch: INCLINACAO, // começa inclinado (3D), não visto de cima
       maxBounds: BRASIL, // não sai do Brasil nem afasta além dele
       attributionControl: { compact: true },
     })

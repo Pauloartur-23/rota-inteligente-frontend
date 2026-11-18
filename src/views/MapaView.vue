@@ -12,7 +12,7 @@ import { api, type Caminhao, type Incidente, type LngLat } from '../api'
 import MapaBase from '../components/MapaBase.vue'
 import { camadasDosLocais, chaveDosLocais, marcadoresDaOperacao } from '../marcadores'
 import { chaveIds, COR_SEM_TRANSPORTADORA, coresDasTransportadoras, EM_VIAGEM, rgba, STATUS } from '../status'
-import { camadasDosCaminhoes, ehGrupo, ZOOM_AGRUPAR } from '../caminhao3d'
+import { camadasDosCaminhoes } from '../caminhao3d'
 import { usarMovimento } from '../movimento'
 import { useOperacao } from '../stores/operacao'
 
@@ -48,7 +48,7 @@ function montarCamadas() {
   const cams = e.caminhoes
   const out = []
 
-  out.push(...camadasDosLocais(e)) // cerca de cada triagem e o trecho triagem → terminal
+  out.push(...camadasDosLocais(e, 'locais', zoom.value)) // cerca de cada triagem e o trecho triagem → terminal
 
   if (camadas.br280 && e.br280.length) {
     out.push(
@@ -116,7 +116,8 @@ function montarCamadas() {
 
 // Posição: anda pela estrada quadro a quadro (movimento.ts). Rumo: gira até o da estrada (ou o do servidor,
 // parado) pelo lado mais curto, para o caminhão fazer a curva em vez de virar de uma vez.
-const movimento = usarMovimento(estado)
+const zoom = ref(8.5)
+const movimento = usarMovimento(estado, zoom)
 const rumoVisto = new Map<number, number>()
 const quadro = ref(0)
 let raf = 0
@@ -145,7 +146,6 @@ raf = requestAnimationFrame(girar)
 // camada nova, para ninguém deslizar 100 km em linha reta até o lugar de outro caminhão.
 const geracao = computed(() => chaveIds((estado.value?.caminhoes ?? []).map((c) => c.id)))
 
-const zoom = ref(8.5)
 function camadasCaminhoes() {
   const cams = estado.value?.caminhoes ?? []
   const q = quadro.value + movimento.quadro.value // redesenha enquanto algum caminhão anda ou gira
@@ -157,6 +157,7 @@ function camadasCaminhoes() {
     quadro: q,
     zoom: zoom.value,
     onde: movimento.onde,
+    escala: movimento.escala,
     rumo: (c) => rumoVisto.get(c.id) ?? c.heading,
     corDaTransportadora: (c) => cores.value.get(c.transportadoraId ?? -1) ?? COR_SEM_TRANSPORTADORA,
   })
@@ -180,7 +181,7 @@ function verRegiao(duracao = 1200) {
       [CENTRO[0] - dx, CENTRO[1] - dy],
       [CENTRO[0] + dx, CENTRO[1] + dy],
     ],
-    { padding: 40, pitch: 0, bearing: 0, duration: duracao },
+    { padding: 40, pitch: 45, bearing: 0, duration: duracao }, // inclinado, não de cima
   )
 }
 const verPorto = () => mapa?.flyTo({ ...VISTA_PORTO, duration: 1400 })
@@ -273,8 +274,6 @@ watch(
 )
 
 function aoClicar(info: PickingInfo) {
-  // grupo de caminhões de longe: aproxima nele até eles se separarem
-  if (ehGrupo(info.object)) return void mapa?.flyTo({ center: info.object.pos, zoom: Math.max(mapa.getZoom() + 2, ZOOM_AGRUPAR), duration: 800 })
   incidenteAberto.value = info.layer?.id === 'incidentes' && info.object ? (info.object as Incidente) : null
 }
 

@@ -3,13 +3,22 @@
 // deslizar em linha reta entre duas posições (corta curvas e sai da rua), a tela anda com o caminhão pelo próprio
 // caminho, quadro a quadro: ida (origem → triagem), chamado (triagem → terminal) e volta (terminal → origem/garagem).
 // O caminho da volta é montado igual ao motor do backend (sim/motor.ts, rotaDeVolta).
+//
+// Caminhões juntos: cada um fica ONDE ESTÁ DE VERDADE e encolhe para não cobrir o vizinho. O tamanho na tela depende
+// do zoom (de longe, ~45 px cobrem quilômetros); a escala de cada caminhão é a distância na tela até o mais próximo
+// dividida pelo comprimento dele (entre ESCALA_MIN e 1). Sozinho, tamanho normal. `escala(c)` vai para o modelo 3D.
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import type { Caminhao, EstadoMapa, LngLat } from './api'
+import { FORA_DO_MAPA, pxPorMetro } from './caminhao3d'
 
 const RAD = Math.PI / 180
 const MIN_CHAMADO_ATE_DESCARGA = 5 // igual a config.ts do backend
 // Atraso de rede: se a próxima atualização demorar, o caminhão continua um pouco no mesmo ritmo em vez de parar
 const FOLGA = 1.5
+
+const COMPRIMENTO_M = 15.4 // caminhão do modelo 3D
+const ESPACO = 1.1 // folga entre vizinhos, em comprimentos de caminhão
+const ESCALA_MIN = 0.35 // menor tamanho de um caminhão no meio de muitos
 
 function distKm(a: LngLat, b: LngLat) {
   const dLat = (b[1] - a[1]) * RAD
@@ -75,8 +84,11 @@ type Anim = { chave: string; de: number; para: number; t0: number }
  * Liga o movimento suave a um estado da operação. `onde(c)` dá a posição e o rumo para desenhar agora;
  * `quadro` muda a cada quadro enquanto algum caminhão anda (use em updateTriggers / para redesenhar).
  */
-export function usarMovimento(estado: Ref<EstadoMapa | null>) {
+export function usarMovimento(estado: Ref<EstadoMapa | null>, zoom: Ref<number>) {
   const anim = new Map<number, Anim>()
+  let desenho = new Map<number, { pos: LngLat; rumo: number | null }>()
+  let escalas = new Map<number, number>()
+  let sujo = true
   let dur = 2000
   const quadro = ref(0)
 
@@ -102,24 +114,70 @@ export function usarMovimento(estado: Ref<EstadoMapa | null>) {
         anim.set(c.id, { chave: tr.chave, de: atual, para: tr.p, t0: agora })
       }
       for (const id of anim.keys()) if (!vivos.has(id)) anim.delete(id)
+      sujo = true
     },
     { immediate: true },
   )
+  // mudou o zoom: o caminhão muda de tamanho na tela, então as filas mudam de espaçamento
+  watch(zoom, () => {
+    sujo = true
+    quadro.value++
+  })
+
+  /** Posição real de cada caminhão neste quadro e a escala para não cobrir o vizinho. */
+  function calcular() {
+    const e = estado.value
+    desenho = new Map()
+    escalas = new Map()
+    if (!e) return
+    const agora = performance.now()
+    const z = zoom.value
+    const mpp = (40075016.686 * Math.cos(-26.3 * RAD)) / (512 * 2 ** z) // metros por pixel na região
+    const comprimentoKm = (COMPRIMENTO_M * Math.max(1 / mpp, pxPorMetro(z)) * mpp) / 1000 // caminhão na tela, em km
+    const visiveis: { c: Caminhao; pos: LngLat; rumo: number | null }[] = []
+    for (const c of e.caminhoes) {
+      const a = anim.get(c.id)
+      const cam = a && caminhos.get(a.chave)
+      const d = a && cam && cam.path.length > 1 ? noCaminho(cam.path, cam.acc, progresso(a, agora)) : { pos: [c.lng, c.lat] as LngLat, rumo: null }
+      desenho.set(c.id, d)
+      if (!FORA_DO_MAPA.has(c.status)) visiveis.push({ c, pos: d.pos, rumo: d.rumo })
+    }
+    // vizinho mais perto na tela (só entre os que aparecem): encolhe até caber. Quem vem no sentido contrário não
+    // conta: os dois só se cruzam (senão encolhiam cada vez mais até se cruzar e voltavam de repente)
+    const contrario = (a: number | null, b: number | null) => a !== null && b !== null && Math.abs((((a - b) % 360) + 540) % 360 - 180) > 90
+    for (const v of visiveis) {
+      let perto = Infinity
+      for (const o of visiveis) if (o !== v && !contrario(v.rumo, o.rumo)) perto = Math.min(perto, distKm(v.pos, o.pos))
+      escalas.set(v.c.id, Math.min(1, Math.max(ESCALA_MIN, perto / (comprimentoKm * ESPACO))))
+    }
+  }
 
   let raf = 0
   const passo = () => {
-    if (anim.size) quadro.value++
+    if (anim.size) {
+      sujo = true
+      quadro.value++
+    }
     raf = requestAnimationFrame(passo)
   }
   raf = requestAnimationFrame(passo)
   onBeforeUnmount(() => cancelAnimationFrame(raf))
 
   function onde(c: Caminhao): { pos: LngLat; rumo: number | null } {
-    const a = anim.get(c.id)
-    const cam = a && caminhos.get(a.chave)
-    if (!a || !cam) return { pos: [c.lng, c.lat], rumo: null }
-    return noCaminho(cam.path, cam.acc, progresso(a, performance.now()))
+    if (sujo) {
+      calcular()
+      sujo = false
+    }
+    return desenho.get(c.id) ?? { pos: [c.lng, c.lat], rumo: null }
+  }
+  /** 1 = tamanho normal; menor quando há caminhões colados (ver calcular). */
+  function escala(c: Caminhao) {
+    if (sujo) {
+      calcular()
+      sujo = false
+    }
+    return escalas.get(c.id) ?? 1
   }
 
-  return { onde, quadro }
+  return { onde, escala, quadro }
 }
