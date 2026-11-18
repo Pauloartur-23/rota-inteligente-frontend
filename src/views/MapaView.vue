@@ -3,7 +3,6 @@
 import { AmbientLight, DirectionalLight, LightingEffect, type PickingInfo } from '@deck.gl/core'
 import { PathLayer, ScatterplotLayer } from '@deck.gl/layers'
 import type { MapboxOverlay } from '@deck.gl/mapbox'
-import { ScenegraphLayer } from '@deck.gl/mesh-layers'
 import * as maplibregl from 'maplibre-gl'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
@@ -11,7 +10,10 @@ import gsap from 'gsap'
 import { entrarEmCascata, semMovimento } from '../animacoes'
 import { api, type Caminhao, type Incidente, type LngLat } from '../api'
 import MapaBase from '../components/MapaBase.vue'
-import { EM_VIAGEM, rgba, STATUS } from '../status'
+import { camadasDosLocais, chaveDosLocais, marcadoresDaOperacao } from '../marcadores'
+import { chaveIds, COR_SEM_TRANSPORTADORA, coresDasTransportadoras, EM_VIAGEM, rgba, STATUS } from '../status'
+import { camadasDosCaminhoes } from '../caminhao3d'
+import { usarMovimento } from '../movimento'
 import { useOperacao } from '../stores/operacao'
 
 const op = useOperacao()
@@ -20,9 +22,6 @@ const { estado } = storeToRefs(op)
 // Prompt: centralizado entre São Francisco do Sul e Joinville, com zoom que mostre as origens distantes.
 const CENTRO: LngLat = [-48.745, -26.272]
 const VISTA_PORTO = { center: [-48.648, -26.258] as LngLat, zoom: 12.9, pitch: 50, bearing: -12 }
-const MODELO = '/models/caminhao-low-poly.glb'
-// Tamanho mínimo na tela, como os carros no app da Uber: 3 px por metro (~45 px de caminhão) com o zoom afastado
-const PX_POR_METRO_MIN = 3
 // Luz de dia para os materiais PBR do modelo: ambiente suave + sol vindo do noroeste
 const LUZES = new LightingEffect({
   ambiente: new AmbientLight({ color: [255, 255, 255], intensity: 1.6 }),
@@ -40,7 +39,8 @@ const temTomTom = computed(() => !!estado.value?.provedor.tomtom)
 
 const emRota = (c: Caminhao) => c.status === 'liberado' || EM_VIAGEM.includes(c.status) || (c.status === 'no_patio' && c.progresso < 1)
 const COR_TRECHO = { verde: [5, 148, 79, 230], amarelo: [255, 192, 67, 240], vermelho: [225, 25, 0, 240] } as const
-const TRANSICAO = { getPosition: 900 } // o servidor manda 1 posição por segundo: o deck desliza entre elas
+
+const cores = computed(() => coresDasTransportadoras(estado.value?.transportadoras ?? []))
 
 function montarCamadas() {
   const e = estado.value
@@ -48,20 +48,7 @@ function montarCamadas() {
   const cams = e.caminhoes
   const out = []
 
-  out.push(
-    new ScatterplotLayer({
-      id: 'cerca',
-      data: [e.patio],
-      getPosition: (p: typeof e.patio) => [p.lng, p.lat],
-      getRadius: e.patio.raioKm * 1000,
-      radiusUnits: 'meters',
-      stroked: true,
-      getFillColor: [255, 192, 67, 26],
-      getLineColor: [201, 148, 0, 200],
-      lineWidthUnits: 'pixels',
-      getLineWidth: 1.5,
-    }),
-  )
+  out.push(...camadasDosLocais(e, 'locais', zoom.value)) // cerca de cada triagem e o trecho triagem → terminal
 
   if (camadas.br280 && e.br280.length) {
     out.push(
@@ -76,8 +63,9 @@ function montarCamadas() {
         id: 'rotas',
         data: [...new Map(comRota.map((c) => [c.rota!.linha, c])).values()],
         getPath: (c) => e.linhas[c.rota!.linha],
-        // OSRM não conhece trânsito: rota neutra (preta, como no app da Uber); com trânsito a rota é verde
-        getColor: (c) => (c.rota!.provedor === 'osrm' ? [0, 0, 0, 130] : [...COR_TRECHO.verde]),
+        // uma cor por transportadora (quem faz a rota); o trânsito aparece por cima, nos trechos amarelos/vermelhos
+        getColor: (c) => rgba(cores.value.get(c.transportadoraId ?? -1) ?? COR_SEM_TRANSPORTADORA, 200),
+        updateTriggers: { getColor: cores.value },
         getWidth: 3.5,
         widthUnits: 'pixels',
         capRounded: true,
@@ -126,8 +114,10 @@ function montarCamadas() {
 
 // ---------- Caminhões (com giro suave) ----------
 
-// O servidor manda o rumo novo uma vez por minuto simulado; aqui o rumo exibido gira até ele quadro a quadro,
-// pelo lado mais curto, para o caminhão fazer a curva em vez de virar de uma vez.
+// Posição: anda pela estrada quadro a quadro (movimento.ts). Rumo: gira até o da estrada (ou o do servidor,
+// parado) pelo lado mais curto, para o caminhão fazer a curva em vez de virar de uma vez.
+const zoom = ref(8.5)
+const movimento = usarMovimento(estado, zoom)
 const rumoVisto = new Map<number, number>()
 const quadro = ref(0)
 let raf = 0
@@ -138,8 +128,9 @@ function girar(t = performance.now()) {
   ultimoQuadro = t
   let mexeu = false
   for (const c of estado.value?.caminhoes ?? []) {
-    const atual = rumoVisto.get(c.id) ?? c.heading
-    const falta = ((((c.heading - atual) % 360) + 540) % 360) - 180
+    const alvo = movimento.onde(c).rumo ?? c.heading
+    const atual = rumoVisto.get(c.id) ?? alvo
+    const falta = ((((alvo - atual) % 360) + 540) % 360) - 180
     const passo = semMovimento() || Math.abs(falta) < 0.5 ? falta : falta * fator
     if (passo) {
       rumoVisto.set(c.id, atual + passo)
@@ -151,40 +142,26 @@ function girar(t = performance.now()) {
 }
 raf = requestAnimationFrame(girar)
 
+// A animação do deck.gl liga a posição antiga à nova pelo índice: com outro conjunto de caminhões (dia recomeçado),
+// camada nova, para ninguém deslizar 100 km em linha reta até o lugar de outro caminhão.
+const geracao = computed(() => chaveIds((estado.value?.caminhoes ?? []).map((c) => c.id)))
+
 function camadasCaminhoes() {
   const cams = estado.value?.caminhoes ?? []
-  const q = quadro.value // redesenha a orientação enquanto algum caminhão está girando
-  return [
-    // Modelo 3D em qualquer zoom, sobre um disco com a cor do status (o modelo mantém as cores dele)
-    new ScatterplotLayer<Caminhao>({
-      id: 'status',
-      data: cams,
-      getPosition: (c) => [c.lng, c.lat],
-      getFillColor: (c) => rgba(STATUS[c.status].cor, 230),
-      getRadius: 8,
-      radiusUnits: 'pixels',
-      stroked: true,
-      getLineColor: [255, 255, 255, 255],
-      lineWidthUnits: 'pixels',
-      getLineWidth: 1.5,
-      transitions: TRANSICAO,
-    }),
-    new ScenegraphLayer<Caminhao>({
-      id: 'caminhoes-3d',
-      data: cams,
-      scenegraph: MODELO,
-      getPosition: (c) => [c.lng, c.lat, 0],
-      // glTF é Y para cima com a frente em +Z: roll 90 deixa em pé; a frente fica para o sul, daí 180 − rumo
-      getOrientation: (c) => [0, 180 - (rumoVisto.get(c.id) ?? c.heading), 90],
-      sizeScale: 1,
-      sizeMinPixels: PX_POR_METRO_MIN,
-      _lighting: 'pbr', // usa os materiais do .glb; precisa das LUZES (sem elas o modelo sai preto)
-      transitions: TRANSICAO,
-      updateTriggers: { getOrientation: q },
-    }),
-  ]
+  const q = quadro.value + movimento.quadro.value // redesenha enquanto algum caminhão anda ou gira
+  // disco só de perto, tamanho pelo zoom e (teste) baú na cor da transportadora: caminhao3d.ts
+  return camadasDosCaminhoes({
+    prefixo: 'operacao',
+    cams,
+    geracao: geracao.value,
+    quadro: q,
+    zoom: zoom.value,
+    onde: movimento.onde,
+    escala: movimento.escala,
+    rumo: (c) => rumoVisto.get(c.id) ?? c.heading,
+    corDaTransportadora: (c) => cores.value.get(c.transportadoraId ?? -1) ?? COR_SEM_TRANSPORTADORA,
+  })
 }
-
 // As camadas de fundo só mudam com o estado; as dos caminhões também mudam a cada quadro do giro
 const camadasBase = computed(montarCamadas)
 watchEffect(() => {
@@ -196,7 +173,7 @@ watchEffect(() => {
 function verRegiao(duracao = 1200) {
   const e = estado.value
   if (!mapa || !e) return
-  const pts: LngLat[] = [...e.empresas.map((x): LngLat => [x.lng, x.lat]), [e.patio.lng, e.patio.lat]]
+  const pts: LngLat[] = [...e.empresas.map((x): LngLat => [x.lng, x.lat]), ...e.triagens.map((t): LngLat => [t.lng, t.lat]), [e.porto.lng, e.porto.lat]]
   const dx = Math.max(...pts.map((p) => Math.abs(p[0] - CENTRO[0])))
   const dy = Math.max(...pts.map((p) => Math.abs(p[1] - CENTRO[1])))
   mapa.fitBounds(
@@ -204,7 +181,7 @@ function verRegiao(duracao = 1200) {
       [CENTRO[0] - dx, CENTRO[1] - dy],
       [CENTRO[0] + dx, CENTRO[1] + dy],
     ],
-    { padding: 40, pitch: 0, bearing: 0, duration: duracao },
+    { padding: 40, pitch: 45, bearing: 0, duration: duracao }, // inclinado, não de cima
   )
 }
 const verPorto = () => mapa?.flyTo({ ...VISTA_PORTO, duration: 1400 })
@@ -229,59 +206,33 @@ const VISTAS = [
 ] as const
 const vista = ref<(typeof VISTAS)[number]['id']>('regiao')
 
-function elemento(classe: string, filhos: (Node | string)[]) {
-  const el = document.createElement('div')
-  el.className = classe
-  for (const f of filhos) el.append(f)
-  return el
-}
-function trecho(classe: string, texto: string) {
-  const s = document.createElement('span')
-  s.className = classe
-  s.textContent = texto
-  return s
-}
-
-let marcadores: maplibregl.Marker[] = []
-const elTerminal = new Map<number, HTMLElement>()
+let marcadores: ReturnType<typeof marcadoresDaOperacao> | null = null
+let rodovia: maplibregl.Marker | null = null
 let elRodovia: HTMLElement | null = null
 
 function criarMarcadores() {
   const e = estado.value
   if (!mapa || !e) return
-  for (const m of marcadores) m.remove()
-  marcadores = []
-  elTerminal.clear()
-  const por = (el: HTMLElement, p: LngLat, anchor: maplibregl.PositionAnchor, offset: [number, number]) =>
-    marcadores.push(new maplibregl.Marker({ element: el, anchor, offset }).setLngLat(p).addTo(mapa!))
-
-  // Rótulo ao lado do ponto; vai para a esquerda quando há outra empresa logo a leste (Jaraguá, a 22 km de Joinville)
-  for (const emp of e.empresas) {
-    const vizinhaALeste = e.empresas.some((o) => o !== emp && o.lng > emp.lng && o.lng - emp.lng < 0.35 && Math.abs(o.lat - emp.lat) < 0.35)
-    const rotulo = elemento('mk mk-empresa', [trecho('mk-letra', emp.nome.slice(-1)), trecho('mk-texto', emp.cidade), trecho('mk-sub mk-texto', emp.tipo)])
-    por(elemento(`mk-ancora${vizinhaALeste ? ' esq' : ''}`, [rotulo]), [emp.lng, emp.lat], 'center', [0, 0])
-  }
-  por(elemento('mk mk-patio', [trecho('mk-letra', 'P'), 'Pátio de triagem', trecho('mk-sub', `cerca de ${e.patio.raioKm} km`)]), [e.patio.lng, e.patio.lat], 'right', [-14, 0])
-  for (const t of e.terminais) {
-    const el = elemento('mk mk-terminal', [trecho('mk-ponto', ''), t.nome])
-    elTerminal.set(t.id, el)
-    por(el, [t.lng, t.lat], 'left', [12, 0])
-  }
+  marcadores?.remover()
+  rodovia?.remove()
+  marcadores = marcadoresDaOperacao(mapa, e) // porto, terminais, triagens, transportadoras e clientes
   if (e.br280.length) {
-    elRodovia = elemento('mk mk-rodovia', ['BR-280 · único acesso ao porto'])
-    por(elRodovia, e.br280[Math.floor(e.br280.length * 0.4)], 'bottom', [0, -10])
+    elRodovia = document.createElement('div')
+    elRodovia.className = 'mk mk-rodovia'
+    elRodovia.textContent = 'BR-280 · único acesso ao porto'
+    rodovia = new maplibregl.Marker({ element: elRodovia, anchor: 'bottom', offset: [0, -10] }).setLngLat(e.br280[Math.floor(e.br280.length * 0.4)]).addTo(mapa)
   }
   atualizarMarcadores()
 }
 
 function atualizarMarcadores() {
-  for (const t of estado.value?.terminais ?? []) elTerminal.get(t.id)?.classList.toggle('pausado', t.status === 'pausado')
+  for (const t of estado.value?.terminais ?? []) marcadores?.terminais.get(t.id)?.classList.toggle('pausado', t.status === 'pausado')
   if (elRodovia) elRodovia.style.display = camadas.br280 ? '' : 'none'
 }
 
-// Seed/reset troca os ids: os marcadores são recriados quando terminais ou empresas mudam
+// Seed/reset troca os ids e o porto pode mover os locais: os marcadores são recriados quando eles mudam
 watch(
-  () => [pronto.value, estado.value?.terminais.map((t) => t.id).join(), estado.value?.empresas.map((x) => x.id).join()],
+  () => [pronto.value, estado.value && chaveDosLocais(estado.value)],
   () => pronto.value && criarMarcadores(),
 )
 watch(() => [estado.value?.terminais.map((t) => t.status).join(), camadas.br280], atualizarMarcadores)
@@ -336,6 +287,7 @@ function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
     getCursor: ({ isHovering, isDragging }) => (isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab'),
   })
   const aoZoom = () => {
+    zoom.value = m.getZoom()
     m.getContainer().classList.toggle('zoom-regional', m.getZoom() < 10)
     m.getContainer().classList.toggle('zoom-longe', m.getZoom() < 8.8)
   }
@@ -370,11 +322,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-col gap-4 overflow-y-auto p-4 lg:flex-row lg:gap-5 lg:overflow-hidden">
-    <!-- Cartão lateral no estilo da Uber -->
-    <aside ref="cartao" class="flex max-h-full w-full shrink-0 flex-col self-start overflow-y-auto rounded-xl border border-borda bg-fundo lg:w-[440px]">
-      <div class="entra grid h-[220px] place-items-center bg-fundo-2 text-[14px] text-tinta-3 lg:h-[200px]">Ilustração</div>
-      <div class="flex flex-col gap-5 p-6">
+  <div class="sem-barra flex min-h-0 flex-col gap-4 overflow-y-auto p-4 lg:flex-row lg:gap-5 lg:overflow-hidden">
+    <!-- Coluna lateral lisa (como Locais): sem cartão em volta; o mapa à direita tem os cantos arredondados -->
+    <aside ref="cartao" class="sem-barra flex max-h-full w-full shrink-0 flex-col self-start overflow-y-auto bg-fundo lg:w-[440px]">
+      <div class="entra grid h-[220px] place-items-center rounded-xl bg-fundo-2 text-[14px] text-tinta-3 lg:h-[200px]">Ilustração</div>
+      <div class="flex flex-col gap-5 pt-6">
         <div class="entra">
           <h1 class="text-[34px] leading-tight font-bold tracking-tight">Mapa da operação</h1>
           <p class="mt-3 text-[18px] leading-snug text-tinta-2">
@@ -401,6 +353,11 @@ onMounted(() => {
           <button class="linha" :aria-pressed="camadas.rotas" @click="camadas.rotas = !camadas.rotas">
             <span class="size-2.5 rounded-full bg-tinta" />Rotas dos caminhões<span class="chave" />
           </button>
+          <ul v-if="camadas.rotas && estado?.transportadoras.length" class="-mt-1 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-[13px] text-tinta-2" aria-label="Cor da rota de cada transportadora">
+            <li v-for="t in estado.transportadoras" :key="t.id" class="inline-flex items-center gap-1.5">
+              <span class="h-1 w-5 rounded-full" :style="{ background: cores.get(t.id) }" />{{ t.nome }}
+            </li>
+          </ul>
           <button class="linha" :aria-pressed="camadas.br280" @click="camadas.br280 = !camadas.br280">
             <span class="size-2.5 bg-tinta" />Trecho crítico da BR-280<span class="chave" />
           </button>

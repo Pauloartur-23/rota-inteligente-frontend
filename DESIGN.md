@@ -35,7 +35,8 @@ Escala: título de página 22 px · título de cartão 16 a 20 px · interface 1
 `pilula`, `pilula-escura` (sobre a barra preta), `chip-mapa` (sobre o mapa), `botao` (preto), `botao-2` (cinza), `campo`, `cartao-flutuante`, `rotulo`.
 
 ## Layout (referência: Uber Envios)
-- Barra superior branca de 64 px (`NavSuperior.vue`): marca (placeholder), abas com ícone e sublinhado preto que desliza (GSAP). Só a aba Mapa existe; Motorista, Cliente, Transportadora e Porto são placeholders. À direita, "Atividade" e a conta (o login vem depois).
+- Barra superior branca de 64 px (`NavSuperior.vue`): marca (placeholder), abas com ícone e sublinhado preto que desliza (GSAP). Mapa, Porto e Terminal existem; Motorista, Cliente e Transportadora são placeholders.
+- Áreas Porto e Terminal (`PainelLayout.vue`): navegação lateral de 248 px com item ativo preto; tabelas e cartões com borda `borda` e raio 12 px; números grandes em 700 com `tabular-nums`; barras de progresso pretas em trilho `fundo-3`. A fila no mapa (`FilaMapa.vue`) usa o cartão flutuante à esquerda com filtros em pílulas (ligada = preta). À direita, "Atividade" e a conta (o login vem depois).
 - Página do mapa: cartão à esquerda (380 px, borda e raio de 12 px) com área de ilustração (placeholder), título, texto, seletor de vistas (Região, BR-280, Porto) com marcador deslizante, linhas de camada com chave e o botão de login desativado. O mapa ocupa o resto, com cantos arredondados.
 - Os dados que cada perfil vê estão no `DADOS-POR-PERFIL.md` do backend e voltam nas interfaces de cada perfil.
 - Caminhões: modelo 3D (`public/models/caminhao-low-poly.glb`, materiais PBR) em qualquer zoom, com no mínimo 3 px por metro (~45 px), sobre um disco com a cor do status, girando suavemente nas curvas.

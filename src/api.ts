@@ -8,6 +8,7 @@ export type StatusCaminhao =
   | 'no_patio'
   | 'chamado'
   | 'descarregando'
+  | 'retornando'
   | 'concluido'
   | 'perdeu_vaga'
 
@@ -20,6 +21,7 @@ export type Caminhao = {
   id: number
   placa: string
   empresaId: number
+  transportadoraId: number | null
   terminalId: number
   navioId: number | null
   origemNome: string
@@ -33,6 +35,11 @@ export type Caminhao = {
   horaChegadaPatio: string | null
   esperaPatioMin: number | null
   cota: { janelaInicio: string; janelaFim: string; horaSaidaSugerida: string | null; status: string } | null
+  /** Todas as cotas do dia (viagens). No carrossel são várias: o caminhão ocupa mais de um lugar na fila. */
+  cotas: { id: number; janelaInicio: string; horaSaidaSugerida: string | null; status: 'atribuida' | 'usada' | 'expirada' }[]
+  carrossel: boolean
+  /** Índice em `linhas` do caminho triagem → garagem (volta da última viagem), ou null. */
+  garagem: number | null
   rota: {
     linha: number
     trechos: Trecho[]
@@ -55,7 +62,13 @@ export type Terminal = {
   pausaAte: string | null
   capacidadeDescargaPorHora: number
   vagasPatio: number
+  triagemId: number | null
+  /** 2º trecho do trajeto: triagem → terminal, em [lng, lat] (o 1º é a rota de cada caminhão) */
+  caminhoTriagem: LngLat[]
 }
+
+export type Triagem = { id: number; nome: string; endereco: string; lat: number; lng: number; raioKm: number; vagasPatio: number }
+export type Ponto = { nome: string; lat: number; lng: number }
 
 export type Navio = {
   id: number
@@ -71,12 +84,16 @@ export type Empresa = { id: number; nome: string; tipo: string; cidade: string; 
 
 export type EstadoMapa = {
   relogio: Relogio
+  /** Milissegundos reais por minuto simulado (ritmo das atualizações). */
+  msPorMinuto: number
   provedor: ProvedorRotas
-  patio: { nome: string; lat: number; lng: number; raioKm: number }
+  porto: Ponto
+  triagens: Triagem[]
   br280: LngLat[]
   terminais: Terminal[]
   navios: Navio[]
   empresas: Empresa[]
+  transportadoras: { id: number; nome: string; cidade: string; lat: number | null; lng: number | null }[]
   caminhoes: Caminhao[]
   linhas: LngLat[][]
   semSistema: { saida: string; fila: number[] }
@@ -109,7 +126,73 @@ export const guardarToken = (t: string | null) => {
   } catch {}
 }
 
-async function requisicao<T>(metodo: 'GET' | 'POST' | 'PATCH' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
+// ---------- Porto e terminal (GET /api/porto/painel e CRUD /api/transportadoras) ----------
+
+export type Transportadora = {
+  id: number
+  nome: string
+  cnpj: string
+  rntrc: string
+  cidade: string
+  telefone: string
+  email: string
+  caminhoes: number
+  cotas: { terminalId: number; quantidade: number }[]
+}
+
+/** Uma viagem do pedido; `atual` = é a viagem que o caminhão está fazendo agora (o status ao vivo vale). */
+export type CaminhaoDoPedido = { id: number; placa: string; status: StatusCaminhao; transportadoraId: number | null; atual: boolean }
+export type Painel = {
+  terminais: {
+    id: number
+    nome: string
+    organizacaoId: number | null
+    triagemId: number | null
+    status: 'operando' | 'pausado'
+    motivoPausa: string | null
+    capacidadeDescargaPorHora: number
+    vagasPatio: number
+    cotaDiaria: number
+    cotasHoje: number
+    semCaminhao: number
+    distribuicao: { transportadoraId: number; quantidade: number; usadasHoje: number }[]
+  }[]
+  navios: {
+    id: number
+    nome: string
+    terminalId: number
+    tipoOperacao: 'exportacao' | 'importacao'
+    produto: string
+    status: string
+    previsaoAtracacao: string
+    toneladasTotais: number
+    toneladasFeitas: number
+    pedidos: { empresaId: number; empresa: string; tipo: string; toneladasNoNavio: number; toneladasFeitas: number; caminhoes: CaminhaoDoPedido[] }[]
+  }[]
+}
+
+// ---------- Locais e trajeto (GET /api/locais, PUT /api/locais/:tipo/:id, POST /api/rotas/trajeto) ----------
+
+type Local = { id: number; nome: string; endereco: string; lat: number; lng: number; organizacaoId: number | null }
+export type Locais = {
+  porto: Ponto
+  terminais: (Local & { triagemId: number | null })[]
+  triagens: (Local & { raioKm: number; vagasPatio: number; terminais: number })[]
+  transportadoras: (Omit<Local, 'lat' | 'lng'> & { cidade: string; lat: number | null; lng: number | null })[]
+}
+
+export type Trajeto = {
+  provedor: ProvedorRotas['provedor']
+  terminal: Ponto & { id: number }
+  triagem: Ponto & { raioKm: number }
+  trechos: { de: 'origem' | 'triagem'; ate: 'triagem' | 'terminal'; distanciaKm: number; tempoMin: number | null; atrasoTransitoMin: number; polyline: LngLat[] }[]
+  saidaSugerida: string
+  chegadaTriagem: string
+}
+
+export type ResultadoGeo = { nome: string; lat: number; lng: number }
+
+async function requisicao<T>(metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
   const token = lerToken()
   const r = await fetch(`/api${caminho}`, {
     method: metodo,
@@ -127,7 +210,8 @@ async function requisicao<T>(metodo: 'GET' | 'POST' | 'PATCH' | 'DELETE', caminh
 export const api = {
   get: <T>(caminho: string) => requisicao<T>('GET', caminho),
   post: <T>(caminho: string, corpo: unknown = {}) => requisicao<T>('POST', caminho, corpo),
-  patch: <T>(caminho: string, corpo: unknown) => requisicao<T>('PATCH', caminho, corpo),
+  put: <T>(caminho: string, corpo: unknown = {}) => requisicao<T>('PUT', caminho, corpo),
+  patch: <T>(caminho: string, corpo: unknown = {}) => requisicao<T>('PATCH', caminho, corpo),
   del: <T>(caminho: string) => requisicao<T>('DELETE', caminho),
 }
 

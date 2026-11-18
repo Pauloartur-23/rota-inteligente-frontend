@@ -7,7 +7,7 @@ export type Usuario = { id: number; nome: string; email: string; perfil: Perfil;
 
 /** Página inicial de cada perfil depois do login. */
 export const inicioDo = (p: Perfil) =>
-  ({ admin: '/admin', transportadora: '/transportadora', operador: '/operador', motorista: '/motorista' } as Record<string, string>)[p] ?? '/conta'
+  ({ admin: '/porto', terminal: '/terminal', transportadora: '/transportadora', operador: '/operador', motorista: '/motorista' } as Record<string, string>)[p] ?? '/conta'
 
 /** Transportadora faz tudo na área dela; o operador vê e atribui motoristas, sem cadastrar nem apagar. */
 export const podeGerir = (u: Usuario | null) => u?.perfil === 'transportadora'
@@ -40,5 +40,10 @@ export const useSessao = defineStore('sessao', () => {
     carregando = Promise.resolve(null)
   }
 
-  return { usuario, carregar, entrar, sair }
+  /** Minha conta: troca o nome (a senha é trocada direto pela API, sem mudar a sessão daqui). */
+  async function renomear(nome: string) {
+    usuario.value = await api.patch<Usuario>('/auth/eu', { nome })
+  }
+
+  return { usuario, carregar, entrar, sair, renomear }
 })
