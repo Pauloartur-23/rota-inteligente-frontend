@@ -26,3 +26,9 @@ npm run dev        # http://localhost:5173 (o Vite repassa /api e /socket.io par
 - `docs/PROMPT.md`: especificação completa do hackathon
 - `CONTEXTO.md`: histórico e decisões técnicas
 - Os dados que cada perfil vai ver estão no `DADOS-POR-PERFIL.md` do backend
+
+## Deploy na Vercel
+O `vercel.json` já faz o build do Vite, repassa `/api` para o backend no Render e devolve o `index.html` nas rotas do Vue.
+- Vercel > **Add New > Project** > este repositório (branch `dev`). Framework: Vite (detectado).
+- Variável de ambiente: `VITE_SOCKET_URL` = endereço do backend no Render (ex.: `https://rota-inteligente-backend.onrender.com`). O tempo real conecta direto nele, porque a Vercel não repassa WebSocket.
+- Se o serviço no Render ficar com outro endereço, troque o destino de `/api` no `vercel.json`.

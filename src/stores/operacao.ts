@@ -50,7 +50,9 @@ export const useOperacao = defineStore('operacao', () => {
   function conectar() {
     if (socket) return
     void carregar()
-    socket = io()
+    // Em produção (Vercel) o tempo real vai direto ao backend (Render): a Vercel repassa /api, mas não WebSocket.
+    // Sem VITE_SOCKET_URL (desenvolvimento) usa o mesmo endereço, e o proxy do Vite leva ao backend.
+    socket = import.meta.env.VITE_SOCKET_URL ? io(import.meta.env.VITE_SOCKET_URL, { transports: ['websocket', 'polling'] }) : io()
     socket.on('connect', () => void carregar())
     socket.on('state:update', aplicar)
   }
