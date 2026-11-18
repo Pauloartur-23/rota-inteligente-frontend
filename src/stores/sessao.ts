@@ -36,5 +36,10 @@ export const useSessao = defineStore('sessao', () => {
     carregando = Promise.resolve(null)
   }
 
-  return { usuario, carregar, entrar, sair }
+  /** Minha conta: troca o nome (a senha é trocada direto pela API, sem mudar a sessão daqui). */
+  async function renomear(nome: string) {
+    usuario.value = await api.patch<Usuario>('/auth/eu', { nome })
+  }
+
+  return { usuario, carregar, entrar, sair, renomear }
 })

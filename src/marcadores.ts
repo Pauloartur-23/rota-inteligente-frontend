@@ -1,6 +1,8 @@
 // Marcadores fixos da operação no mapa (DOM do MapLibre): porto, terminais, triagens, transportadoras e clientes.
 // Usados pelo mapa da operação, pela fila do porto/terminal e pela página Locais. Estilo em style.css (.mk-*).
+import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core'
 import { PathLayer, ScatterplotLayer } from '@deck.gl/layers'
+import { ScenegraphLayer } from '@deck.gl/mesh-layers'
 import * as maplibregl from 'maplibre-gl'
 import type { EstadoMapa, LngLat, Triagem } from './api'
 
@@ -74,13 +76,14 @@ export function marcadoresDaOperacao(mapa: maplibregl.Map, e: EstadoMapa, mostra
     for (const t of e.triagens) por(el('mk mk-local mk-triagem', [icone('triagem'), txt('mk-texto', t.nome), txt('mk-sub mk-texto', `cerca de ${t.raioKm} km`)]), [t.lng, t.lat])
   }
   // rótulo do porto à esquerda: o terminal do seed fica a 500 m, à direita
-  if (mostrar.porto) por(el('mk mk-local mk-porto', [icone('porto'), txt('mk-texto', e.porto.nome)]), [e.porto.lng, e.porto.lat], 'right', [14, 0])
+  // o modelo 3D do porto fica no ponto: os rótulos do porto e dos terminais vão para o lado, sem cobrir o modelo
+  if (mostrar.porto) por(el('mk mk-local mk-porto', [icone('porto'), txt('mk-texto', e.porto.nome)]), [e.porto.lng, e.porto.lat], 'right', [-26, -22])
   if (mostrar.terminal) {
     for (const t of e.terminais) {
       const m = el('mk mk-local mk-terminal', [icone('terminal'), txt('mk-texto', t.nome)])
       m.classList.toggle('pausado', t.status === 'pausado')
       terminais.set(t.id, m)
-      por(m, [t.lng, t.lat])
+      por(m, [t.lng, t.lat], 'left', [26, -22])
     }
   }
   return {
@@ -88,6 +91,18 @@ export function marcadoresDaOperacao(mapa: maplibregl.Map, e: EstadoMapa, mostra
     remover: () => lista.forEach((m) => m.remove()),
   }
 }
+
+// Modelo 3D do porto (cais, armazém, silos, contêineres, guindaste), usado no ponto do porto e em cada terminal.
+// ~10 unidades de largura: TAMANHO_PORTO dá ~500 m reais; de longe nunca fica com menos de ~60 px.
+export const MODELO_PORTO = '/models/porto-low-poly.glb'
+const TAMANHO_PORTO = 50
+const PX_MIN_PORTO = 6
+
+/** Luz de dia para os materiais PBR dos modelos 3D (sem ela saem pretos). Use em `effects` do overlay. */
+export const LUZES = new LightingEffect({
+  ambiente: new AmbientLight({ color: [255, 255, 255], intensity: 1.6 }),
+  sol: new DirectionalLight({ color: [255, 250, 240], intensity: 2.4, direction: [1, 1, -2] }),
+})
 
 /**
  * Camadas do deck.gl dos locais: a cerca de cada triagem e o 2º trecho do trajeto (triagem → terminal).
@@ -116,6 +131,16 @@ export function camadasDosLocais(e: EstadoMapa, prefixo = 'locais') {
       widthUnits: 'pixels',
       capRounded: true,
       jointRounded: true,
+    }),
+    new ScenegraphLayer<{ lat: number; lng: number }>({
+      id: `${prefixo}-portos-3d`,
+      data: [e.porto, ...e.terminais],
+      scenegraph: MODELO_PORTO,
+      getPosition: (p) => [p.lng, p.lat, 0],
+      getOrientation: [0, 0, 90], // glTF é Y para cima: roll 90 deixa em pé
+      sizeScale: TAMANHO_PORTO,
+      sizeMinPixels: PX_MIN_PORTO,
+      _lighting: 'pbr',
     }),
   ]
 }

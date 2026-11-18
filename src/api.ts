@@ -192,7 +192,7 @@ export type Trajeto = {
 
 export type ResultadoGeo = { nome: string; lat: number; lng: number }
 
-async function requisicao<T>(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
+async function requisicao<T>(metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
   const token = lerToken()
   const r = await fetch(`/api${caminho}`, {
     method: metodo,
@@ -211,5 +211,6 @@ export const api = {
   get: <T>(caminho: string) => requisicao<T>('GET', caminho),
   post: <T>(caminho: string, corpo: unknown = {}) => requisicao<T>('POST', caminho, corpo),
   put: <T>(caminho: string, corpo: unknown = {}) => requisicao<T>('PUT', caminho, corpo),
+  patch: <T>(caminho: string, corpo: unknown = {}) => requisicao<T>('PATCH', caminho, corpo),
   del: <T>(caminho: string) => requisicao<T>('DELETE', caminho),
 }

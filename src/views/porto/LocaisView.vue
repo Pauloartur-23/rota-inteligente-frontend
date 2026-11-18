@@ -9,7 +9,7 @@ import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref, shallowRef, watch, watchEffect } from 'vue'
 import { api, type LngLat, type Locais, type Trajeto } from '../../api'
 import MapaBase from '../../components/MapaBase.vue'
-import { camadasDosLocais, chaveDosLocais, ICONES, marcadoresDaOperacao, ROTULO_LOCAL, type TipoLocal } from '../../marcadores'
+import { camadasDosLocais, chaveDosLocais, ICONES, LUZES, marcadoresDaOperacao, ROTULO_LOCAL, type TipoLocal } from '../../marcadores'
 import { hora, minutos } from '../../status'
 import { useOperacao } from '../../stores/operacao'
 
@@ -177,6 +177,7 @@ function irPara(lat: number | null, lng: number | null) {
 function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
   mapa = m
   overlay = o
+  overlay.setProps({ effects: [LUZES] }) // modelos 3D do porto/terminais
   m.on('click', aoClicarMapa)
   // aqui todo local aparece em qualquer zoom (sem zoom-regional); de muito longe fica só o ícone
   const aoZoom = () => m.getContainer().classList.toggle('zoom-longe', m.getZoom() < 8.8)
