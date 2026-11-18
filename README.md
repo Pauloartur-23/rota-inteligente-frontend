@@ -17,7 +17,7 @@ npm run dev        # http://localhost:5173 (o Vite repassa /api e /socket.io par
 - `/cadastro`: cliente, transportadora, terminal ou pátio de triagem pede cadastro
 - `/login`: entra com o login e a senha recebidos por email
 - `/admin`: o porto aprova ou recusa os pedidos
-- `/equipe`: a transportadora cadastra operadores e motoristas
+- `/transportadora`: área da transportadora (início com cards e gráficos, importações e exportações, motoristas, operadores e perfil). Logada, a barra superior mostra os links dela
 - `/conta`: dados de quem está logado e botão de sair
 
 ## Documentos

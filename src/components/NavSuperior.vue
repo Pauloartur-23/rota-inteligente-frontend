@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Barra superior no estilo da Uber: marca, abas com ícone e sublinhado, e à direita atividade + conta.
-// Só o Mapa existe; as abas de perfil são placeholders. O ícone da conta leva ao login ou à conta.
+// Sem login: Mapa e as abas de perfil (placeholders). Logado, as abas viram as páginas do perfil.
 import gsap from 'gsap'
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { semMovimento } from '../animacoes'
 import { useSessao } from '../stores/sessao'
@@ -17,20 +17,41 @@ const PERFIS = [
   { rotulo: 'Porto', icone: 'M12 4v16M8 7h8M12 4a2 2 0 1 0 0-.01M5 13a7 7 0 0 0 14 0' },
 ]
 
+const I = {
+  inicio: 'M3 11l9-7 9 7v9h-6v-6H9v6H3z',
+  mapa: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+  navio: 'M3 15l2 5h14l2-5zM6 15V9h12v6M12 4v5',
+  motorista: PERFIS[0].icone,
+  operador: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0M17 4l3 3',
+  perfil: 'M4 5h16v14H4zM8 9h8M8 13h5',
+}
+const LINKS: Record<string, { para: string; rotulo: string; icone: string }[]> = {
+  transportadora: [
+    { para: '/transportadora', rotulo: 'Início', icone: I.inicio },
+    { para: '/transportadora/viagens', rotulo: 'Importações e exportações', icone: I.navio },
+    { para: '/mapa', rotulo: 'Mapa', icone: I.mapa },
+    { para: '/transportadora/motoristas', rotulo: 'Motoristas', icone: I.motorista },
+    { para: '/transportadora/operadores', rotulo: 'Operadores', icone: I.operador },
+    { para: '/transportadora/perfil', rotulo: 'Perfil', icone: I.perfil },
+  ],
+}
+const links = computed(() => LINKS[sessao.usuario?.perfil ?? ''] ?? null)
+
 const abas = ref<HTMLElement>()
 const traco = ref<HTMLElement>()
 
 // O sublinhado fica na aba ativa e só desliza quando a aba muda de verdade (clique que troca a página)
 function moverPara(aba: HTMLElement | null | undefined, instantaneo = false) {
-  if (!aba || !traco.value) return
-  const props = { x: aba.offsetLeft, width: aba.offsetWidth }
+  if (!traco.value) return
+  const props = aba ? { x: aba.offsetLeft, width: aba.offsetWidth } : { width: 0 }
+  aba?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) // no celular a aba ativa pode estar fora da faixa
   if (instantaneo || semMovimento()) gsap.set(traco.value, props)
   else gsap.to(traco.value, { ...props, duration: 0.45, ease: 'power4.out', overwrite: 'auto' })
 }
 const ativa = () => abas.value?.querySelector<HTMLElement>('.aba.ativa')
 const rota = useRoute()
 watch(
-  () => rota.path,
+  () => [rota.path, links.value],
   async () => {
     await nextTick()
     moverPara(ativa())
@@ -44,23 +65,36 @@ onMounted(async () => {
 </script>
 
 <template>
-  <header class="relative z-20 flex h-16 shrink-0 items-center gap-10 border-b border-borda bg-fundo px-4">
+  <!-- No celular as abas descem para uma segunda linha que rola na horizontal -->
+  <header class="relative z-20 flex shrink-0 flex-wrap items-center gap-x-10 border-b border-borda bg-fundo px-4">
     <!-- placeholder da marca -->
-    <span class="grid h-9 w-[104px] place-items-center rounded-lg border border-dashed border-borda text-[12px] font-medium text-tinta-3">Logo</span>
+    <span class="grid h-9 w-[104px] shrink-0 place-items-center rounded-lg border border-dashed border-borda text-[12px] font-medium text-tinta-3">Logo</span>
 
-    <nav ref="abas" class="relative flex h-full items-stretch gap-2 overflow-x-auto" aria-label="Navegação principal">
-      <RouterLink to="/mapa" class="aba" active-class="ativa">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" /></svg>
-        Mapa
-      </RouterLink>
-      <span v-for="p in PERFIS" :key="p.rotulo" class="aba text-tinta-3" aria-disabled="true" :title="`${p.rotulo}: em breve`">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="p.icone" /></svg>
-        {{ p.rotulo }}
-      </span>
+    <nav
+      ref="abas"
+      class="relative order-last -mx-4 flex h-12 w-[calc(100%+2rem)] min-w-0 items-stretch gap-2 overflow-x-auto border-t border-borda px-2 md:order-none md:mx-0 md:h-16 md:w-auto md:border-0 md:px-0"
+      aria-label="Navegação principal"
+    >
+      <template v-if="links">
+        <RouterLink v-for="l in links" :key="l.para" :to="l.para" class="aba" exact-active-class="ativa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="l.icone" /></svg>
+          {{ l.rotulo }}
+        </RouterLink>
+      </template>
+      <template v-else>
+        <RouterLink to="/mapa" class="aba" active-class="ativa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="I.mapa" /></svg>
+          Mapa
+        </RouterLink>
+        <span v-for="p in PERFIS" :key="p.rotulo" class="aba text-tinta-3" aria-disabled="true" :title="`${p.rotulo}: em breve`">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="p.icone" /></svg>
+          {{ p.rotulo }}
+        </span>
+      </template>
       <span ref="traco" class="pointer-events-none absolute bottom-0 left-0 h-[3px] w-0 bg-tinta" aria-hidden="true" />
     </nav>
 
-    <div class="ml-auto flex items-center gap-3">
+    <div class="ml-auto flex h-16 items-center gap-3">
       <span class="hidden h-10 items-center gap-2 rounded-full bg-fundo-2 px-4 text-[15px] font-medium text-tinta-3 sm:inline-flex" title="Atividade: em breve">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
           <path d="M6 3h12v18l-6-3-6 3zM9 8h6M9 12h6" stroke-linecap="round" stroke-linejoin="round" />

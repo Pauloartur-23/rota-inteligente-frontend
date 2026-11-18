@@ -19,7 +19,7 @@ async function sair() {
     <p>Perfil: {{ sessao.usuario.perfil }}</p>
     <p v-if="sessao.usuario.organizacao">Organização: {{ sessao.usuario.organizacao.nome }}</p>
     <p v-if="sessao.usuario.perfil === 'admin'"><RouterLink to="/admin">Pedidos de cadastro</RouterLink></p>
-    <p v-if="sessao.usuario.perfil === 'transportadora'"><RouterLink to="/equipe">Minha equipe</RouterLink></p>
+    <p v-if="sessao.usuario.perfil === 'transportadora'"><RouterLink to="/transportadora">Área da transportadora</RouterLink></p>
     <p><button @click="sair">Sair</button></p>
   </main>
 </template>

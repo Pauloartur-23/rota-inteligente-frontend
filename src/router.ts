@@ -11,7 +11,14 @@ export const router = createRouter({
     { path: '/cadastro', name: 'cadastro', component: () => import('./views/CadastroView.vue') },
     { path: '/conta', name: 'conta', component: () => import('./views/ContaView.vue'), meta: { perfis: [] } },
     { path: '/admin', name: 'admin', component: () => import('./views/AdminView.vue'), meta: { perfis: ['admin'] } },
-    { path: '/equipe', name: 'equipe', component: () => import('./views/EquipeView.vue'), meta: { perfis: ['transportadora'] } },
+    { path: '/equipe', redirect: '/transportadora/motoristas' },
+    ...[
+      { path: '', name: 'transp-inicio', component: () => import('./views/transportadora/InicioView.vue') },
+      { path: 'viagens', name: 'transp-viagens', component: () => import('./views/transportadora/ViagensView.vue') },
+      { path: 'motoristas', name: 'transp-motoristas', component: () => import('./views/transportadora/MembrosView.vue'), props: { perfil: 'motorista' } },
+      { path: 'operadores', name: 'transp-operadores', component: () => import('./views/transportadora/MembrosView.vue'), props: { perfil: 'operador' } },
+      { path: 'perfil', name: 'transp-perfil', component: () => import('./views/transportadora/PerfilView.vue') },
+    ].map((r) => ({ ...r, path: `/transportadora${r.path && '/' + r.path}`, meta: { perfis: ['transportadora'] } })),
   ],
 })
 

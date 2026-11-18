@@ -109,7 +109,7 @@ export const guardarToken = (t: string | null) => {
   } catch {}
 }
 
-async function requisicao<T>(metodo: 'GET' | 'POST', caminho: string, corpo?: unknown): Promise<T> {
+async function requisicao<T>(metodo: 'GET' | 'POST' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
   const token = lerToken()
   const r = await fetch(`/api${caminho}`, {
     method: metodo,
@@ -127,4 +127,25 @@ async function requisicao<T>(metodo: 'GET' | 'POST', caminho: string, corpo?: un
 export const api = {
   get: <T>(caminho: string) => requisicao<T>('GET', caminho),
   post: <T>(caminho: string, corpo: unknown = {}) => requisicao<T>('POST', caminho, corpo),
+  del: <T>(caminho: string) => requisicao<T>('DELETE', caminho),
 }
+
+// Área da transportadora (GET /api/transportadora/...)
+export type Viagem = {
+  id: number
+  placa: string
+  motorista: string
+  status: StatusCaminhao
+  cliente: string
+  origem: string
+  navio: { nome: string; tipoOperacao: 'exportacao' | 'importacao'; produto: string } | null
+  toneladas: number
+  janelaInicio: string | null
+  janelaFim: string | null
+  saidaSugerida: string | null
+  saidaReal: string | null
+  chegadaPrevista: string | null
+  distanciaKm: number | null
+  atrasoTransitoMin: number | null
+}
+export type Membro = { id: number; nome: string; email: string; perfil: 'operador' | 'motorista'; dados: { cnh?: string; telefone?: string }; criadoEm: string }
