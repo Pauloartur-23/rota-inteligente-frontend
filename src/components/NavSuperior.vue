@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Barra superior no estilo da Uber: marca, abas com ícone e sublinhado, e à direita atividade + conta.
 // Mapa e Triagem existem; os outros perfis e a conta são placeholders até o login e as interfaces de cada um.
+// Nas páginas da conta de triagem (meta.conta) a barra mostra só as abas dela.
 import gsap from 'gsap'
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -46,18 +47,30 @@ onMounted(async () => {
     <span class="grid h-9 w-[104px] place-items-center rounded-lg border border-dashed border-borda text-[12px] font-medium text-tinta-3">Logo</span>
 
     <nav ref="abas" class="relative flex h-full items-stretch gap-2 overflow-x-auto" aria-label="Navegação principal">
-      <RouterLink to="/mapa" class="aba" active-class="ativa">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" /></svg>
-        Mapa
-      </RouterLink>
-      <RouterLink to="/triagem" class="aba" active-class="ativa">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4" /></svg>
-        Triagem
-      </RouterLink>
-      <span v-for="p in PERFIS" :key="p.rotulo" class="aba text-tinta-3" aria-disabled="true" :title="`${p.rotulo}: em breve`">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="p.icone" /></svg>
-        {{ p.rotulo }}
-      </span>
+      <template v-if="rota.meta.conta === 'triagem'">
+        <RouterLink to="/triagem" class="aba" exact-active-class="ativa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4" /></svg>
+          Triagem
+        </RouterLink>
+        <RouterLink to="/triagem/vagas" class="aba" exact-active-class="ativa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v14H3zM13 5h8v14h-8" /></svg>
+          Vagas
+        </RouterLink>
+      </template>
+      <template v-else>
+        <RouterLink to="/mapa" class="aba" active-class="ativa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" /></svg>
+          Mapa
+        </RouterLink>
+        <RouterLink to="/triagem" class="aba" active-class="ativa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4" /></svg>
+          Triagem
+        </RouterLink>
+        <span v-for="p in PERFIS" :key="p.rotulo" class="aba text-tinta-3" aria-disabled="true" :title="`${p.rotulo}: em breve`">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="p.icone" /></svg>
+          {{ p.rotulo }}
+        </span>
+      </template>
       <span ref="traco" class="pointer-events-none absolute bottom-0 left-0 h-[3px] w-0 bg-tinta" aria-hidden="true" />
     </nav>
 

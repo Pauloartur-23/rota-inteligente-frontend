@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Página da conta de triagem: as vagas de atendimento (chamar, liberar, pausar, indisponível) e uma lista só com quem já chegou e quem está a caminho.
+// Páginas da conta de triagem (a rota escolhe a seção): /triagem mostra quem chegou e quem está a caminho;
+// /triagem/vagas mostra as vagas de atendimento (chamar, liberar, pausar, indisponível).
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, type Caminhao, type EstadoVaga } from '../api'
@@ -8,11 +9,12 @@ import { EM_VIAGEM, hora, minutos, previsaoChegada } from '../status'
 
 const op = useOperacao()
 const rota = useRoute()
+const secao = computed(() => rota.meta.secao as 'chegando' | 'vagas')
 
 // shortcut: sem login, sem id na URL abre a primeira triagem; com o login, vira a triagem do usuário
 const triagem = computed(() => {
   const ts = op.estado?.triagens ?? []
-  return ts.find((t) => t.id === Number(rota.params.id)) ?? ts[0]
+  return ts.find((t) => t.id === Number(rota.query.id)) ?? ts[0]
 })
 const agora = computed(() => op.estado?.relogio.agora)
 const empresa = (id: number) => op.estado?.empresas.find((e) => e.id === id)?.nome ?? ''
@@ -101,7 +103,7 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
           </div>
         </section>
 
-        <section aria-labelledby="t-vagas">
+        <section v-if="secao === 'vagas'" aria-labelledby="t-vagas">
           <h2 id="t-vagas" class="mb-3 text-[18px] font-bold">Vagas de atendimento</h2>
           <p v-if="erro" role="alert" class="mb-3 rounded-lg bg-perigo-fundo px-4 py-3 text-[14px] text-perigo">{{ erro }}</p>
           <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -169,7 +171,7 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
           </div>
         </section>
 
-        <section aria-labelledby="t-chegando" class="rounded-xl bg-fundo p-4">
+        <section v-else aria-labelledby="t-chegando" class="rounded-xl bg-fundo p-4">
             <h2 id="t-chegando" class="mb-1 text-[18px] font-bold">Chegando</h2>
             <p class="mb-3 text-[13px] text-tinta-3">Primeiro quem já chegou e aguarda vaga (na ordem de chegada), depois quem está a caminho.</p>
             <p v-if="!naFila.length && !chegando.length" class="py-6 text-center text-[14px] text-tinta-3">Nenhum caminhão chegando.</p>
