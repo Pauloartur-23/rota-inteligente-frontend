@@ -10,6 +10,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch,
 import gsap from 'gsap'
 import { entrarEmCascata, semMovimento } from '../animacoes'
 import { api, type Caminhao, type Incidente, type LngLat } from '../api'
+import Botao from '../components/Botao.vue'
 import MapaBase from '../components/MapaBase.vue'
 import { EM_VIAGEM, rgba, STATUS } from '../status'
 import { useOperacao } from '../stores/operacao'
@@ -416,7 +417,7 @@ onMounted(() => {
           </button>
         </div>
 
-        <button class="entra h-14 rounded-lg bg-fundo-3 text-[18px] font-medium text-tinta-3" disabled title="Login: em breve">Entrar para ver sua operação</button>
+        <Botao class="entra w-full"texto="Entrar para ver sua operação" disabled title="Login: em breve" />
       </div>
     </aside>
 

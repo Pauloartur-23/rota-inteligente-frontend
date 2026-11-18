@@ -1,25 +1,27 @@
 <script setup lang="ts">
-// Início do site. Textos tirados do docs/PROMPT.md; imagens e vídeo são placeholders tracejados.
+// Início do site. Textos tirados do docs/PROMPT.md.
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { semMovimento } from '../animacoes'
+import { semMovimento, useMedia } from '../animacoes'
+import Botao from '../components/Botao.vue'
+import FooterSite from '../components/FooterSite.vue'
+import GaleriaPassos from '../components/GaleriaPassos.vue'
+import HeroCards from '../components/HeroCards.vue'
+import HeroCelular from '../components/HeroCelular.vue'
+import InterfaceCarrossel from '../components/InterfaceCarrossel.vue'
+import InterfacePainel from '../components/InterfacePainel.vue'
 import NavSite from '../components/NavSite.vue'
+import type { PerfilId } from '../conteudo'
 
 gsap.registerPlugin(ScrollTrigger)
 
-const PASSOS = [
-  { n: '1', titulo: 'O terminal informa a capacidade real', texto: 'Caminhões por hora, vagas no pátio e navio programado.', imagem: 'Painel do terminal' },
-  { n: '2', titulo: 'As cotas são divididas pelo que falta trazer', texto: 'Proporcional ao saldo de cada empresa no navio, não por ordem de cadastro.', imagem: 'Divisão das cotas' },
-  { n: '3', titulo: 'Cada caminhão recebe a hora certa de sair', texto: 'Janelas de 1 hora e saída calculada pela rota real, com trânsito.', imagem: 'Tela "Saia às 08:36"' },
-  { n: '4', titulo: 'Choveu? Tudo é recalculado na hora', texto: 'O terminal pausa e quem ainda não saiu recebe o novo horário na hora.', imagem: 'Alerta de nova hora de saída' },
-]
-
-const PERFIS = [
-  { nome: 'Motorista', texto: 'Recebe a hora de sair, a rota e o código da guarita. Espera em casa, não na rodovia.' },
-  { nome: 'Cliente', texto: 'Exportadores, importadores e cooperativas veem as cotas recebidas e o saldo no navio.' },
-  { nome: 'Transportadora', texto: 'Acompanha a frota em tempo real e organiza quem sai em cada janela.' },
-  { nome: 'Porto', texto: 'Controla capacidade, pausas por chuva e o pátio, com o painel de toda a operação.' },
+// Uma aba por perfil, cada uma com a própria página de cards (formatos e cards em conteudo.ts). Ordem = a do print.
+const PERFIS: { id: PerfilId; nome: string }[] = [
+  { id: 'motorista', nome: 'Motorista' },
+  { id: 'transportadora', nome: 'Transportadora' },
+  { id: 'cliente', nome: 'Cliente' },
+  { id: 'porto', nome: 'Porto' },
 ]
 
 const DIFERENCIAIS = [
@@ -30,6 +32,12 @@ const DIFERENCIAIS = [
   { titulo: 'Transparente', texto: 'Painel público e a explicação de como cada cota foi calculada.' },
   { titulo: 'Exportação e importação', texto: 'Funciona para quem chega cheio e para quem chega vazio para buscar.' },
 ]
+
+// Celular tem animações próprias (hero com 2 cards e uma galeria por perfil), como a apple.com no celular.
+const celular = useMedia('(max-width: 767px)')
+const perfil = ref(0) // começa sempre no Motorista
+
+const aberto = ref(0) // "Por que funciona": item aberto do acordeão (-1 = todos fechados)
 
 const raiz = ref<HTMLElement>()
 let ctx: gsap.Context | null = null
@@ -46,140 +54,118 @@ onBeforeUnmount(() => ctx?.revert())
 </script>
 
 <template>
-  <div ref="raiz" class="min-h-full bg-white text-[#1d1d1f]">
+  <div ref="raiz" class="min-h-full bg-white text-[#1d1d1f] tracking-[-0.022em]">
+    <a href="#conteudo" class="sr-only z-50 rounded-full bg-black px-4 py-2 text-[15px] text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Pular para o conteúdo</a>
     <NavSite />
 
-    <main>
+    <main id="conteudo" tabindex="-1" class="outline-none">
       <!-- Início -->
-      <section id="inicio" class="scroll-mt-14 px-4 pt-16 pb-20 text-center md:pt-24">
-        <p class="hero-entra text-[17px] font-semibold text-black/55 md:text-[21px]">Rota Inteligente · Porto de São Francisco do Sul</p>
-        <h1 class="hero-entra mx-auto mt-3 max-w-[880px] text-[44px] leading-[1.05] font-bold tracking-[-0.015em] md:text-[72px]">
+      <section id="inicio" class="scroll-mt-11 px-4 pt-16 pb-20 text-center md:pt-24">
+        <h1 class="hero-entra mx-auto max-w-[880px] text-[44px] leading-[1.05] font-display font-semibold tracking-[-0.015em] md:text-[72px]">
           O caminhão não espera na estrada.
         </h1>
-        <p class="hero-entra mx-auto mt-4 max-w-[680px] text-[21px] leading-snug text-black/60 md:text-[28px]">Espera onde está e sai na hora certa.</p>
         <div class="hero-entra mt-8 flex items-center justify-center gap-6">
-          <RouterLink to="/mapa" class="rounded-full bg-black px-6 py-3 text-[17px] text-white">Ver o mapa ao vivo</RouterLink>
+          <Botao to="/mapa" texto="Ver o mapa ao vivo" />
           <a href="#como-funciona" class="text-[17px] text-[#0066cc] hover:underline">Como funciona ›</a>
         </div>
-        <div class="hero-entra placeholder mx-auto mt-14 aspect-[16/8] max-w-[1180px] rounded-[28px]">Vídeo ou imagem do produto: o mapa com os caminhões chegando ao porto</div>
+        <HeroCelular v-if="celular" class="-mx-4 mt-8 w-[calc(100%+2rem)]" />
+        <HeroCards v-else class="mt-10" />
       </section>
 
-      <!-- O problema -->
-      <section id="problema" class="scroll-mt-14 bg-black px-4 py-24 text-white">
-        <div class="mx-auto max-w-[1024px]">
-          <p class="revela text-[21px] font-semibold text-white/60">O problema</p>
-          <h2 class="revela mt-2 max-w-[760px] text-[40px] leading-[1.08] font-bold tracking-[-0.01em] md:text-[56px]">A fila aparece na estrada, mas nasce no porto.</h2>
-          <p class="revela mt-5 max-w-[680px] text-[19px] leading-relaxed text-white/70 md:text-[21px]">
-            O caminhão sai da origem sem saber se o terminal pode recebê-lo. Quando chove ou o navio atrasa, quem já está na estrada fica parado na BR-280.
-          </p>
-          <div class="mt-14 grid gap-10 md:grid-cols-3">
-            <div class="revela">
-              <p class="text-[48px] leading-none font-bold">~1.100</p>
-              <p class="mt-3 text-[17px] text-white/70">caminhões por dia chegam ao porto, que poderia receber cerca de 1.500.</p>
-            </div>
-            <div class="revela">
-              <p class="text-[48px] leading-none font-bold">1 acesso</p>
-              <p class="mt-3 text-[17px] text-white/70">A BR-280 é a única ligação rodoviária ao porto, ainda em pista simples.</p>
-            </div>
-            <div class="revela">
-              <p class="text-[48px] leading-none font-bold">12 dias</p>
-              <p class="mt-3 text-[17px] text-white/70">de espera média dos navios de fertilizante, chegando a 17.</p>
-            </div>
+      <!-- Como funciona (galeria horizontal com controle flutuante estilo Apple Highlights) -->
+      <section id="como-funciona" class="scroll-mt-11 overflow-hidden bg-[#f5f5f7] py-24 md:py-32">
+        <div class="mx-auto flex max-w-[980px] flex-col justify-between gap-4 px-4 md:flex-row md:items-end">
+          <div>
+            <p class="revela text-[17px] font-semibold text-[#6e6e73] md:text-[21px]">Como funciona</p>
+            <h2 class="revela mt-2 max-w-[720px] text-[40px] leading-[1.08] font-display font-semibold tracking-[-0.015em] md:text-[56px]">
+              Uma fila online, por cotas.
+            </h2>
           </div>
-          <p class="revela mt-10 text-[12px] text-white/45">Dados da pesquisa da equipe (docs/PROMPT.md).</p>
+          <RouterLink to="/como-funciona" class="revela text-[17px] text-[#0066cc] hover:underline">Testar o simulador de cotas ›</RouterLink>
         </div>
-      </section>
-
-      <!-- Como funciona -->
-      <section id="como-funciona" class="scroll-mt-14 bg-[#f5f5f7] px-4 py-24">
-        <div class="mx-auto max-w-[1024px]">
-          <h2 class="revela text-center text-[40px] leading-[1.08] font-bold tracking-[-0.01em] md:text-[56px]">Uma fila online, por cotas.</h2>
-          <p class="revela mx-auto mt-4 max-w-[640px] text-center text-[19px] text-black/60 md:text-[21px]">
-            Coordenada de forma neutra para todos os terminais de São Francisco do Sul.
-          </p>
-          <div class="mt-14 grid gap-5 md:grid-cols-2">
-            <article v-for="p in PASSOS" :key="p.n" class="revela overflow-hidden rounded-[28px] bg-white">
-              <div class="p-8 pb-6">
-                <p class="text-[17px] font-semibold text-black/45">{{ p.n }}</p>
-                <h3 class="mt-1 text-[24px] leading-tight font-bold md:text-[28px]">{{ p.titulo }}</h3>
-                <p class="mt-2 text-[17px] text-black/60">{{ p.texto }}</p>
-              </div>
-              <div class="placeholder mx-8 mb-8 aspect-[16/10] rounded-2xl">Imagem: {{ p.imagem }}</div>
-            </article>
-          </div>
-        </div>
+        <GaleriaPassos class="revela mt-12" />
       </section>
 
       <!-- Para quem -->
-      <section id="para-quem" class="scroll-mt-14 px-4 py-24">
+      <section id="para-quem" class="scroll-mt-11 px-4 py-24 md:py-32">
         <div class="mx-auto max-w-[1024px]">
-          <h2 class="revela text-[40px] leading-[1.08] font-bold tracking-[-0.01em] md:text-[56px]">Uma interface para cada um.</h2>
-          <p class="revela mt-4 max-w-[640px] text-[19px] text-black/60 md:text-[21px]">Cada perfil entra com o próprio login e vê só o que importa para ele.</p>
-          <div class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            <article v-for="p in PERFIS" :key="p.nome" class="revela flex flex-col rounded-[22px] bg-[#f5f5f7] p-6">
-              <div class="placeholder mb-5 aspect-square w-16 rounded-2xl text-[10px]">Ícone</div>
-              <h3 class="text-[21px] font-bold">{{ p.nome }}</h3>
-              <p class="mt-2 flex-1 text-[15px] leading-relaxed text-black/60">{{ p.texto }}</p>
-              <p class="mt-5 text-[12px] font-semibold text-black/40">Em breve</p>
-            </article>
+          <h2 class="revela text-center text-[40px] leading-[1.08] font-display font-semibold tracking-[-0.01em] md:text-[56px]">Uma interface para cada um.</h2>
+          <p class="revela mx-auto mt-4 max-w-[640px] text-center text-[19px] text-black/60 md:text-[21px]">Cada perfil entra com o próprio login e vê só o que importa para ele.</p>
+          <div class="revela mt-8 flex justify-center">
+            <div class="inline-flex max-w-full overflow-x-auto rounded-full bg-[#f0f0f2] p-1" role="group" aria-label="Escolha o perfil">
+              <button
+                v-for="(p, i) in PERFIS"
+                :key="p.nome"
+                type="button"
+                :aria-pressed="perfil === i"
+                class="shrink-0 rounded-full px-3 py-2 text-[14px] transition-colors duration-300 cursor-pointer sm:px-4 sm:text-[15px] md:px-6 md:text-[17px]"
+                :class="perfil === i ? 'bg-black text-white' : 'text-black/80 hover:text-black'"
+                @click="perfil = i"
+              >
+                {{ p.nome }}
+              </button>
+            </div>
+          </div>
+          <InterfaceCarrossel v-if="celular" class="mt-6" :perfil="PERFIS[perfil].id" />
+          <InterfacePainel v-else class="mt-8" :perfil="PERFIS[perfil].id" />
+          <div class="revela mt-10 text-center">
+            <RouterLink to="/perfis" class="text-[17px] text-[#0066cc] hover:underline">Ver responsabilidades e glossário ›</RouterLink>
           </div>
         </div>
       </section>
 
       <!-- Diferenciais -->
-      <section id="diferenciais" class="scroll-mt-14 bg-[#f5f5f7] px-4 py-24">
-        <div class="mx-auto max-w-[1024px]">
-          <h2 class="revela text-center text-[40px] leading-[1.08] font-bold tracking-[-0.01em] md:text-[56px]">Por que funciona.</h2>
-          <div class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <article v-for="d in DIFERENCIAIS" :key="d.titulo" class="revela rounded-[22px] bg-white p-7">
-              <h3 class="text-[19px] font-bold">{{ d.titulo }}</h3>
-              <p class="mt-2 text-[15px] leading-relaxed text-black/60">{{ d.texto }}</p>
-            </article>
-          </div>
-          <div class="revela mt-16 grid items-center gap-8 rounded-[28px] bg-white p-8 md:grid-cols-2 md:p-12">
-            <div>
-              <p class="text-[17px] font-semibold text-black/45">Já deu certo em Paranaguá</p>
-              <p class="mt-2 text-[24px] leading-snug font-bold md:text-[28px]">
-                Com o Carga Online, o caminhão só sai se houver cota. As filas na BR-277 acabaram em 2011.
-              </p>
-              <p class="mt-3 text-[15px] text-black/60">Hoje o pátio de Paranaguá recebe mais de 2.500 caminhões por dia, sem fila na rodovia.</p>
+      <section id="diferenciais" class="scroll-mt-11 bg-[#f5f5f7] px-4 py-24 md:py-32">
+        <div class="mx-auto max-w-[980px]">
+          <h2 class="revela text-center text-[40px] leading-[1.08] font-display font-semibold tracking-[-0.01em] md:text-[56px]">Por que funciona.</h2>
+          <!-- Acordeão (um aberto por vez): pergunta + "+" que vira "×"; a resposta abre animando a altura (grid 0fr → 1fr) -->
+          <div class="revela mx-auto mt-12 max-w-[880px] border-t border-black/10">
+            <div v-for="(d, i) in DIFERENCIAIS" :key="d.titulo" class="border-b border-black/10">
+              <h3>
+                <button
+                  :id="`dif-b-${i}`"
+                  type="button"
+                  class="flex w-full items-center justify-between gap-6 py-6 text-left text-[17px] font-medium text-[#1d1d1f] cursor-pointer md:text-[19px]"
+                  :aria-expanded="aberto === i"
+                  :aria-controls="`dif-r-${i}`"
+                  @click="aberto = aberto === i ? -1 : i"
+                >
+                  {{ d.titulo }}
+                  <svg
+                    class="size-5 shrink-0 text-[#0066cc] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                    :class="aberto === i && 'rotate-45'"
+                    viewBox="0 0 20 20"
+                    aria-hidden="true"
+                  >
+                    <path d="M10 3v14M3 10h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                  </svg>
+                </button>
+              </h3>
+              <div
+                :id="`dif-r-${i}`"
+                role="region"
+                :aria-labelledby="`dif-b-${i}`"
+                class="grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                :class="aberto === i ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
+              >
+                <div class="overflow-hidden" :inert="aberto !== i">
+                  <p class="max-w-[640px] pb-7 text-[15px] leading-relaxed text-black/60 md:text-[17px]">{{ d.texto }}</p>
+                </div>
+              </div>
             </div>
-            <div class="placeholder aspect-[4/3] rounded-2xl">Imagem: referência do Porto de Paranaguá</div>
           </div>
+
         </div>
       </section>
 
       <!-- Chamada final -->
-      <section class="px-4 py-24 text-center">
-        <h2 class="revela mx-auto max-w-[760px] text-[40px] leading-[1.08] font-bold tracking-[-0.01em] md:text-[56px]">Veja a operação ao vivo.</h2>
+      <section class="px-4 py-24 text-center md:py-32">
+        <h2 class="revela mx-auto max-w-[760px] text-[40px] leading-[1.08] font-display font-semibold tracking-[-0.01em] md:text-[56px]">Veja a operação ao vivo.</h2>
         <p class="revela mx-auto mt-4 max-w-[560px] text-[19px] text-black/60">Caminhões saindo na hora certa, do interior até o porto, em tempo real.</p>
-        <RouterLink to="/mapa" class="revela mt-8 inline-block rounded-full bg-black px-6 py-3 text-[17px] text-white">Abrir o mapa</RouterLink>
+        <div class="revela mt-8"><Botao to="/mapa" texto="Abrir o mapa" /></div>
       </section>
     </main>
 
-    <footer class="bg-[#f5f5f7] px-4 py-8 text-[12px] text-black/55">
-      <div class="mx-auto flex max-w-[1024px] flex-wrap items-center justify-between gap-3 border-t border-black/10 pt-5">
-        <p>Protótipo do Hackathon de São Francisco do Sul (SC) · Logística: Rota Inteligente, do porto à rodovia.</p>
-        <p class="text-black/40">Links do rodapé: em breve</p>
-      </div>
-    </footer>
+    <FooterSite />
   </div>
 </template>
-
-<style scoped>
-/* Placeholder de imagem/vídeo: cinza claro, borda tracejada e a descrição do que entra ali */
-.placeholder {
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  border: 1.5px dashed rgb(0 0 0 / 0.18);
-  background: rgb(0 0 0 / 0.03);
-  color: rgb(0 0 0 / 0.45);
-  font-size: 14px;
-  text-align: center;
-}
-#problema .placeholder {
-  border-color: rgb(255 255 255 / 0.25);
-  color: rgb(255 255 255 / 0.5);
-}
-</style>
