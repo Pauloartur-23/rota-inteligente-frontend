@@ -13,6 +13,14 @@ npm install
 npm run dev        # http://localhost:5173 (o Vite repassa /api e /socket.io para localhost:3001)
 ```
 
+## Telas de acesso (sem design ainda)
+- `/cadastro`: cliente, transportadora, terminal ou pátio de triagem pede cadastro
+- `/login`: entra com o login e a senha recebidos por email
+- `/admin`: o porto aprova ou recusa os pedidos
+- `/transportadora`: área da transportadora (início com alertas, próximas saídas e gráficos; importações e exportações com detalhes, motorista e planilha; motoristas; operadores com registro de atividades; transportes com os caminhões e a frota; clientes com viagens e toneladas de cada um; perfil). O operador também entra, só para ver e atribuir motoristas
+- Menu da bolinha de usuário: Perfil, Configurações (trocar senha) e Sair
+- `/conta`: dados de quem está logado e botão de sair
+
 ## Documentos
 - `DESIGN.md`: tema (seguindo a Uber), tokens e layout
 - `docs/PROMPT.md`: especificação completa do hackathon
