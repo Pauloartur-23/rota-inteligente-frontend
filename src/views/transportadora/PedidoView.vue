@@ -3,6 +3,7 @@ import Icone from '../../components/Icone.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api, type Membro, type Pedido, type Veiculo } from '../../api'
+import { useIA } from '../../ia'
 import { podeGerir, useSessao } from '../../stores/sessao'
 import Janela from './Janela.vue'
 import PaginaTransp from './PaginaTransp.vue'
@@ -59,6 +60,23 @@ async function designar() {
 // ---------- Rodízio ----------
 const montando = ref(false)
 const rod = reactive({ caminhoes: 3, voltas: 1, inicio: '', horasPorVolta: 6 })
+// IA: sugere caminhões, voltas e saída olhando a frota, os motoristas, o prazo e as janelas cheias do terminal
+const { ligada: iaLigada } = useIA()
+const sugerindo = ref(false)
+const motivoIA = ref('')
+async function sugerirComIA() {
+  falha.value = motivoIA.value = ''
+  sugerindo.value = true
+  try {
+    const r = await api.post<{ caminhoes: number; voltas: number; inicio: string; horasPorVolta: number; motivo: string }>(`/ia/rodizio/${id}`, {})
+    Object.assign(rod, { caminhoes: r.caminhoes, voltas: r.voltas, inicio: r.inicio, horasPorVolta: r.horasPorVolta })
+    motivoIA.value = r.motivo || 'Sugestão da IA. Confira antes de montar.'
+  } catch (e) {
+    falha.value = (e as Error).message
+  } finally {
+    sugerindo.value = false
+  }
+}
 const porVolta = computed(() => (p.value && rod.caminhoes > 0 && rod.voltas > 0 ? Math.ceil((p.value.falta / (rod.caminhoes * rod.voltas)) * 100) / 100 : 0))
 const passoMin = computed(() => Math.round((rod.horasPorVolta * 60) / Math.max(1, rod.caminhoes)))
 function abrirRodizio() {
@@ -247,6 +265,10 @@ const quando = (d: string | null) => (d ? new Date(d).toLocaleString('pt-BR', { 
     </template>
 
     <Janela v-model="montando" titulo="Montar rodízio" :sub="p ? `Faltam ${p.falta.toLocaleString('pt-BR')} t. Cada caminhão faz algumas voltas até completar.` : ''">
+      <div v-if="iaLigada" class="ia ia-linha">
+        <button type="button" class="tp-botao-linha peq" :disabled="sugerindo" @click="sugerirComIA">{{ sugerindo ? 'Pensando…' : '✦ Sugerir com IA' }}</button>
+        <span v-if="motivoIA" class="tp-nota" role="status">{{ motivoIA }}</span>
+      </div>
       <form class="tp-form duas" @submit.prevent="montar">
         <label class="tp-campo">Caminhões <input v-model.number="rod.caminhoes" type="number" min="1" max="300" required /></label>
         <label class="tp-campo">Voltas de cada um <input v-model.number="rod.voltas" type="number" min="1" max="50" required /></label>
@@ -376,5 +398,30 @@ const quando = (d: string | null) => (d ? new Date(d).toLocaleString('pt-BR', { 
 }
 .direita {
   text-align: right;
+}
+
+.ia {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1.5px dashed var(--color-borda);
+  border-radius: 14px;
+  background: var(--color-fundo-2);
+}
+.ia textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-borda);
+  border-radius: 12px;
+  background: var(--color-fundo);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+.ia-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { type AlertaTransp, api, type Membro } from '../../api'
+import { useIA } from '../../ia'
 import { hora } from '../../status'
 import Janela from './Janela.vue'
 import PaginaTransp from './PaginaTransp.vue'
@@ -36,6 +37,21 @@ const form = reactive({ todos: true, ids: [] as number[], assunto: '', mensagem:
 const msg = ref('')
 const falha = ref('')
 const usarModelo = (m: (typeof MODELOS)[number]) => Object.assign(form, { assunto: m.assunto, mensagem: m.mensagem })
+// IA: a pessoa diz o que aconteceu numa frase e a IA escreve o aviso em linguagem simples
+const { ligada: iaLigada } = useIA()
+const situacao = ref('')
+const escrevendoIA = ref(false)
+async function escreverComIA() {
+  falha.value = ''
+  escrevendoIA.value = true
+  try {
+    Object.assign(form, await api.post<{ assunto: string; mensagem: string }>('/ia/aviso', { situacao: situacao.value }))
+  } catch (e) {
+    falha.value = (e as Error).message
+  } finally {
+    escrevendoIA.value = false
+  }
+}
 async function enviar() {
   const ids = form.todos ? dados.value.motoristas.map((m) => m.id) : form.ids
   if (!ids.length) {
@@ -92,6 +108,15 @@ async function enviar() {
       <div class="modelos">
         <span class="tp-nota">Modelos:</span>
         <button v-for="m in MODELOS" :key="m.titulo" type="button" class="tp-chip" @click="usarModelo(m)">{{ m.titulo }}</button>
+      </div>
+      <div v-if="iaLigada" class="ia">
+        <label class="tp-campo">
+          O que aconteceu? A IA escreve o aviso
+          <textarea v-model="situacao" rows="2" maxlength="1000" placeholder="Ex.: o terminal parou por chuva até as 14h, quem ainda não saiu espera na origem" />
+        </label>
+        <div class="ia-linha">
+          <button type="button" class="tp-botao-linha peq" :disabled="escrevendoIA || situacao.trim().length < 5" @click="escreverComIA">{{ escrevendoIA ? 'Escrevendo…' : '✦ Escrever com IA' }}</button>
+        </div>
       </div>
       <form class="tp-form coluna" @submit.prevent="enviar">
         <fieldset class="destinos">
@@ -157,5 +182,30 @@ textarea:focus {
   border-color: var(--color-tinta);
   outline: none;
   background: var(--color-fundo);
+}
+
+.ia {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1.5px dashed var(--color-borda);
+  border-radius: 14px;
+  background: var(--color-fundo-2);
+}
+.ia textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-borda);
+  border-radius: 12px;
+  background: var(--color-fundo);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+.ia-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 </style>

@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue'
 import { api } from '../../api'
 import QrLeitor from '../../components/QrLeitor.vue'
+import { useIA } from '../../ia'
 import { ETAPAS, type Passagem } from '../triagem/passagem'
 import Icone from '../../components/Icone.vue'
 import PaginaTransp from '../transportadora/PaginaTransp.vue'
@@ -78,6 +79,21 @@ async function concluir(c: Chegada) {
     falha.value = (e as Error).message
   }
 }
+// IA: resumo do dia para o gerente, feito a partir dos números da agenda
+const { ligada: iaLigada } = useIA()
+const resumo = ref('')
+const resumindo = ref(false)
+async function resumir() {
+  falha.value = ''
+  resumindo.value = true
+  try {
+    resumo.value = (await api.get<{ resumo: string }>(`/ia/resumo-dia?dia=${dia.value}`)).resumo
+  } catch (e) {
+    falha.value = (e as Error).message
+  } finally {
+    resumindo.value = false
+  }
+}
 const busca = ref('')
 const lista = computed(() => {
   const q = busca.value.trim().toLowerCase()
@@ -94,6 +110,15 @@ const lista = computed(() => {
     </template>
 
     <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
+
+    <section v-if="iaLigada" class="tp-cartao resumo-ia" aria-labelledby="t-resumo">
+      <div class="ia-linha">
+        <h2 id="t-resumo">Resumo do dia</h2>
+        <button type="button" class="tp-botao-linha peq" :disabled="resumindo" @click="resumir">{{ resumindo ? 'Resumindo…' : resumo ? '✦ Atualizar' : '✦ Resumir com IA' }}</button>
+      </div>
+      <p v-if="resumo" aria-live="polite">{{ resumo }}</p>
+      <p v-else class="tp-nota">A IA lê a agenda deste dia e conta em poucas frases o pico, as janelas cheias e o que pede atenção.</p>
+    </section>
 
     <section class="tp-cartao leitor" aria-labelledby="t-ler">
       <h2 id="t-ler">Ler o código na entrada</h2>
@@ -192,5 +217,15 @@ const lista = computed(() => {
   border-radius: 12px;
   background: var(--color-fundo);
   font: inherit;
+}
+.resumo-ia p {
+  margin: 0;
+}
+.ia-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 </style>

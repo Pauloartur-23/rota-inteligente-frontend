@@ -4,6 +4,7 @@
 // para a transportadora que contratar.
 import { computed, reactive, ref } from 'vue'
 import { api, type PedidoDoCliente } from '../../api'
+import { useIA } from '../../ia'
 import Janela from '../transportadora/Janela.vue'
 import PaginaTransp from '../transportadora/PaginaTransp.vue'
 import { useAtualizar } from '../transportadora/atualizar'
@@ -32,6 +33,30 @@ const dataHora = (d: string) => new Date(d).toLocaleString('pt-BR', { day: '2-di
 
 // Novo pedido
 const abrindo = ref(false)
+// IA: o cliente cola o texto do pedido (email, booking) e ela preenche o formulário; ele confere e envia
+const { ligada: iaLigada } = useIA()
+const textoIA = ref('')
+const lendoIA = ref(false)
+const notaIA = ref('')
+async function preencherComIA() {
+  falha.value = notaIA.value = ''
+  lendoIA.value = true
+  try {
+    const r = await api.post<Partial<Record<string, string | number | null>> & { terminalId: number | null }>('/ia/pedido', { texto: textoIA.value })
+    const vazios: string[] = []
+    for (const k of ['codigoCliente', 'produto', 'navio', 'origem', 'prazo'] as const) if (r[k]) (form as Record<string, unknown>)[k] = String(r[k]); else vazios.push(k)
+    if (r.tipoOperacao === 'exportacao' || r.tipoOperacao === 'importacao') form.tipoOperacao = r.tipoOperacao
+    if (typeof r.toneladas === 'number') form.toneladas = r.toneladas
+    else vazios.push('toneladas')
+    if (r.terminalId) form.terminalId = r.terminalId
+    const nomes: Record<string, string> = { codigoCliente: 'código', produto: 'produto', navio: 'navio', origem: 'origem', prazo: 'prazo', toneladas: 'toneladas' }
+    notaIA.value = vazios.length ? `Preenchido. Não achei no texto: ${vazios.map((k) => nomes[k]).join(', ')}. Confira antes de enviar.` : 'Preenchido. Confira antes de enviar.'
+  } catch (e) {
+    falha.value = (e as Error).message
+  } finally {
+    lendoIA.value = false
+  }
+}
 const vazio = () => ({ codigoCliente: '', tipoOperacao: 'exportacao', produto: '', toneladas: null as number | null, navio: '', terminalId: null as number | null, origem: '', prazo: '' })
 const form = reactive(vazio())
 const falha = ref('')
@@ -120,6 +145,16 @@ const dia = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR') :
     </section>
 
     <Janela v-model="abrindo" titulo="Novo pedido" sub="Use o código que você já tem para este pedido (do navio ou do booking).">
+      <div v-if="iaLigada" class="ia">
+        <label class="tp-campo">
+          Tem o pedido por escrito? Cole aqui e a IA preenche
+          <textarea v-model="textoIA" rows="3" maxlength="4000" placeholder="Ex.: Booking BK-2026-0142, 370 t de milho, navio MV Atlântico, saindo de Mafra, entregar até 10/12 no Terminal Babitonga." />
+        </label>
+        <div class="ia-linha">
+          <button type="button" class="tp-botao-linha peq" :disabled="lendoIA || textoIA.trim().length < 10" @click="preencherComIA">{{ lendoIA ? 'Lendo…' : '✦ Preencher com IA' }}</button>
+          <span v-if="notaIA" class="tp-nota" role="status">{{ notaIA }}</span>
+        </div>
+      </div>
       <form class="tp-form duas" @submit.prevent="enviar">
         <label class="tp-campo">Seu código do pedido <input v-model="form.codigoCliente" required maxlength="40" placeholder="Ex.: BK-2026-0142" /></label>
         <label class="tp-campo">
@@ -214,5 +249,30 @@ const dia = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR') :
 }
 .largo {
   grid-column: 1 / -1;
+}
+
+.ia {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1.5px dashed var(--color-borda);
+  border-radius: 14px;
+  background: var(--color-fundo-2);
+}
+.ia textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-borda);
+  border-radius: 12px;
+  background: var(--color-fundo);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+.ia-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 </style>
