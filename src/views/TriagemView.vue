@@ -62,6 +62,7 @@ async function enviar(chave: string, caminho: string, corpo?: unknown) {
   }
 }
 const liberar = (c: Caminhao) => enviar(`c${c.id}`, `/triagens/${triagem.value!.id}/liberar/${c.id}`)
+const chamar = (i: number) => enviar(`v${i}`, `/triagens/${triagem.value!.id}/vagas/${i}/chamar`)
 const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${triagem.value!.id}/vagas/${i}`, { estado })
 </script>
 
@@ -140,8 +141,13 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
               </template>
 
               <template v-else-if="v.situacao === 'livre'">
-                <p class="text-[14px] text-tinta-3">{{ naFila.length ? 'O próximo da fila entra em instantes.' : 'Ninguém na fila agora.' }}</p>
-                <div class="mt-auto grid grid-cols-2 gap-2">
+                <p class="text-[14px] text-tinta-3">
+                  {{ naFila.length ? `${naFila.length} ${naFila.length === 1 ? 'caminhão esperando' : 'caminhões esperando'} no pátio. O próximo é ${naFila[0].placa}.` : 'Ninguém esperando no pátio.' }}
+                </p>
+                <button type="button" class="botao mt-auto h-12 w-full text-[16px]" :disabled="!naFila.length || enviando === `v${v.i}`" @click="chamar(v.i)">
+                  {{ enviando === `v${v.i}` ? 'Chamando…' : 'Chamar próximo' }}
+                </button>
+                <div class="grid grid-cols-2 gap-2">
                   <button type="button" class="botao-2" :disabled="enviando === `v${v.i}`" @click="marcar(v.i, 'pausada')">Pausar</button>
                   <button type="button" class="botao-2" :disabled="enviando === `v${v.i}`" @click="marcar(v.i, 'indisponivel')">Indisponível</button>
                 </div>
