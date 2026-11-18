@@ -1,0 +1,87 @@
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { api } from '../api'
+
+// Pedido de cadastro de uma entidade; o porto aprova e o login chega por email.
+type Tipo = 'cliente' | 'transportadora' | 'terminal' | 'triagem'
+const TIPOS: { valor: Tipo; rotulo: string }[] = [
+  { valor: 'cliente', rotulo: 'Cliente / empresa (dona da carga)' },
+  { valor: 'transportadora', rotulo: 'Transportadora' },
+  { valor: 'terminal', rotulo: 'Terminal' },
+  { valor: 'triagem', rotulo: 'Pátio de triagem' },
+]
+
+const tipo = ref<Tipo>('cliente')
+const comuns = reactive({ nome: '', documento: '', email: '', telefone: '' })
+const dados = reactive({ tipoCliente: 'exportador', cidade: '', rntrc: '', endereco: '', capacidadeDescargaPorHora: 10, vagasPatio: 40 })
+const erro = ref('')
+const enviado = ref(false)
+const enviando = ref(false)
+
+const dadosDoTipo = () =>
+  ({
+    cliente: { tipoCliente: dados.tipoCliente, cidade: dados.cidade },
+    transportadora: { rntrc: dados.rntrc, cidade: dados.cidade },
+    terminal: { endereco: dados.endereco, capacidadeDescargaPorHora: dados.capacidadeDescargaPorHora },
+    triagem: { endereco: dados.endereco, vagasPatio: dados.vagasPatio },
+  })[tipo.value]
+
+async function enviar() {
+  erro.value = ''
+  enviando.value = true
+  try {
+    await api.post('/auth/cadastro', { tipo: tipo.value, ...comuns, dados: dadosDoTipo() })
+    enviado.value = true
+  } catch (e) {
+    erro.value = (e as Error).message
+  } finally {
+    enviando.value = false
+  }
+}
+</script>
+
+<template>
+  <main class="pagina-simples">
+    <h1>Pedir cadastro</h1>
+    <p v-if="enviado" role="status">
+      Pedido enviado. Quando o porto aprovar, você recebe o login e a senha no email <strong>{{ comuns.email }}</strong>.
+      <br /><RouterLink to="/login">Ir para o login</RouterLink>
+    </p>
+    <form v-else @submit.prevent="enviar">
+      <label>
+        Tipo de cadastro
+        <select v-model="tipo">
+          <option v-for="t in TIPOS" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
+        </select>
+      </label>
+      <label>Nome / razão social <input v-model="comuns.nome" required maxlength="120" /></label>
+      <label>CNPJ <input v-model="comuns.documento" required maxlength="20" inputmode="numeric" /></label>
+      <label>Email <input v-model="comuns.email" type="email" required /></label>
+      <label>Telefone <input v-model="comuns.telefone" type="tel" maxlength="30" /></label>
+
+      <template v-if="tipo === 'cliente'">
+        <label>
+          Tipo de cliente
+          <select v-model="dados.tipoCliente">
+            <option value="exportador">Exportador</option>
+            <option value="importador">Importador</option>
+            <option value="cooperativa">Cooperativa</option>
+          </select>
+        </label>
+        <label>Cidade <input v-model="dados.cidade" required /></label>
+      </template>
+      <template v-else-if="tipo === 'transportadora'">
+        <label>RNTRC (registro na ANTT) <input v-model="dados.rntrc" required maxlength="20" /></label>
+        <label>Cidade <input v-model="dados.cidade" required /></label>
+      </template>
+      <template v-else>
+        <label>Endereço <input v-model="dados.endereco" required maxlength="200" /></label>
+        <label v-if="tipo === 'terminal'">Capacidade de descarga (caminhões por hora) <input v-model.number="dados.capacidadeDescargaPorHora" type="number" min="1" required /></label>
+        <label v-else>Vagas no pátio <input v-model.number="dados.vagasPatio" type="number" min="1" required /></label>
+      </template>
+
+      <p v-if="erro" role="alert" class="erro">{{ erro }}</p>
+      <button :disabled="enviando">{{ enviando ? 'Enviando…' : 'Enviar pedido' }}</button>
+    </form>
+  </main>
+</template>

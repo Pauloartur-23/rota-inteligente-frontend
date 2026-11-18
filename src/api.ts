@@ -93,10 +93,30 @@ export type AtualizacaoEstado = {
 export type Alerta = { id: number; hora: string; tipo: string; descricao: string }
 export type Incidente = { lat: number; lng: number; descricao: string; atrasoMin: number; via: string }
 
+// Token da sessão (login). shortcut: localStorage fica exposto a XSS; trocar por cookie httpOnly antes de produção.
+const CHAVE_TOKEN = 'rota-token'
+export const lerToken = () => {
+  try {
+    return localStorage.getItem(CHAVE_TOKEN)
+  } catch {
+    return null
+  }
+}
+export const guardarToken = (t: string | null) => {
+  try {
+    if (t) localStorage.setItem(CHAVE_TOKEN, t)
+    else localStorage.removeItem(CHAVE_TOKEN)
+  } catch {}
+}
+
 async function requisicao<T>(metodo: 'GET' | 'POST', caminho: string, corpo?: unknown): Promise<T> {
+  const token = lerToken()
   const r = await fetch(`/api${caminho}`, {
     method: metodo,
-    headers: corpo === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: {
+      ...(corpo === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
   })
   const j = await r.json().catch(() => ({}))

@@ -1,10 +1,14 @@
 <script setup lang="ts">
 // Barra superior no estilo da Uber: marca, abas com ícone e sublinhado, e à direita atividade + conta.
-// Só o Mapa existe; os perfis e a conta são placeholders até o login e as interfaces de cada um.
+// Só o Mapa existe; as abas de perfil são placeholders. O ícone da conta leva ao login ou à conta.
 import gsap from 'gsap'
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { semMovimento } from '../animacoes'
+import { useSessao } from '../stores/sessao'
+
+const sessao = useSessao()
+sessao.carregar()
 
 const PERFIS = [
   { rotulo: 'Motorista', icone: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0' },
@@ -63,14 +67,19 @@ onMounted(async () => {
         </svg>
         Atividade
       </span>
-      <span class="flex items-center gap-2 text-tinta-3" title="Entrar: em breve">
-        <span class="grid size-10 place-items-center rounded-full bg-tinta-3/80 text-white">
+      <RouterLink
+        :to="sessao.usuario ? '/conta' : '/login'"
+        class="flex items-center gap-2 text-tinta"
+        :aria-label="sessao.usuario ? `Minha conta (${sessao.usuario.nome})` : 'Entrar'"
+        :title="sessao.usuario ? sessao.usuario.nome : 'Entrar'"
+      >
+        <span class="grid size-10 place-items-center rounded-full bg-tinta text-white">
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
             <path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20a7 7 0 0 1 14 0" stroke-linecap="round" />
           </svg>
         </span>
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
-      </span>
+      </RouterLink>
     </div>
   </header>
 </template>
