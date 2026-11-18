@@ -308,7 +308,13 @@ export type DadosMembro = {
 }
 export type Pedido = {
   id: number
-  codigo: string
+  codigo: string | null
+  codigoCliente?: string | null
+  terminal?: string | null
+  operador?: { id: number; nome: string } | null
+  operadorId?: number | null
+  horasPorVolta?: number | null
+  viagens?: number
   cliente: string
   tipoOperacao: 'exportacao' | 'importacao'
   produto: string
@@ -321,5 +327,26 @@ export type Pedido = {
   falta: number
   status: 'aberto' | 'em_planejamento' | 'planejado'
   caminhoes?: number
-  cargas?: { id: number; placa: string; toneladas: number; data: string | null; motorista: { id: number; nome: string } | null }[]
+  cargas?: { id: number; placa: string; toneladas: number; voltas: number; data: string | null; motorista: { id: number; nome: string } | null }[]
+}
+
+/** Pedido visto pelo cliente e pelo terminal: nasce "aguardando" e o terminal libera (gera o PED) ou recusa. */
+export type PedidoDoCliente = {
+  id: number
+  codigo: string | null
+  codigoCliente: string | null
+  status: 'aguardando' | 'liberado' | 'recusado'
+  motivoRecusa: string | null
+  cliente: string
+  tipoOperacao: 'exportacao' | 'importacao'
+  produto: string
+  toneladas: number
+  navio: string | null
+  origem: string
+  prazo: string | null
+  terminal: string | null
+  transportadora: string | null
+  criadoEm: string
+  liberadoEm: string | null
+  cargas: { toneladas: number; voltas: number }[]
 }

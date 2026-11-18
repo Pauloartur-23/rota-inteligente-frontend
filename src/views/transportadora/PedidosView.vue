@@ -102,7 +102,8 @@ async function abrir() {
             <span class="tp-trilho" aria-hidden="true"><div :style="{ width: `${pct(p)}%` }" /></span>
             <span class="tp-num">{{ pct(p) }}%</span>
           </div>
-          <p class="tp-nota">{{ p.caminhoes }} caminhões · faltam {{ p.falta.toLocaleString('pt-BR') }} t<template v-if="p.prazo"> · prazo {{ new Date(p.prazo).toLocaleDateString('pt-BR') }}</template></p>
+          <p class="tp-nota">Operador: <strong>{{ p.operador?.nome ?? 'nenhum' }}</strong></p>
+          <p class="tp-nota">{{ p.caminhoes }} caminhões · {{ p.viagens ?? p.caminhoes }} viagens · faltam {{ p.falta.toLocaleString('pt-BR') }} t<template v-if="p.prazo"> · prazo {{ new Date(p.prazo).toLocaleDateString('pt-BR') }}</template></p>
         </RouterLink>
       </li>
     </ul>

@@ -34,8 +34,12 @@ const ABAS_DA_CONTA: Record<string, { to: string; rotulo: string; icone: string 
     { to: '/terminal', rotulo: 'Terminal', icone: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6M2 20h20' },
     { to: '/terminal/cotas', rotulo: 'Cotas e imprevistos', icone: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
     { to: '/terminal/pedidos', rotulo: 'Pedidos e navios', icone: 'M3 17h18l-2 4H5zM6 17V9h12v8M9 9V5h6v4' },
+    { to: '/terminal/validar', rotulo: 'Validar pedidos', icone: 'M9 12l2 2 4-4M4 4h16v16H4z' },
   ],
-  cliente: [{ to: '/cliente', rotulo: 'Cliente', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' }],
+  cliente: [
+    { to: '/cliente', rotulo: 'Cliente', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' },
+    { to: '/cliente/pedidos', rotulo: 'Meus pedidos', icone: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5' },
+  ],
 }
 const AREAS = [
   { to: '/porto', rotulo: 'Porto', icone: 'M12 4v16M8 7h8M12 4a2 2 0 1 0 0-.01M5 13a7 7 0 0 0 14 0' },
