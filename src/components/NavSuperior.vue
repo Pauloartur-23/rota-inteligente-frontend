@@ -20,7 +20,7 @@ const ABAS_DA_CONTA: Record<string, { to: string; rotulo: string; icone: string 
     { to: '/triagem', rotulo: 'Triagem', icone: 'M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4' },
     { to: '/triagem/vagas', rotulo: 'Vagas', icone: 'M3 5h8v14H3zM13 5h8v14h-8' },
   ],
-  cliente: [{ to: '/cliente', rotulo: 'Pedido', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' }],
+  cliente: [{ to: '/cliente', rotulo: 'Cliente', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' }],
 }
 const AREAS = [
   { to: '/porto', rotulo: 'Porto', icone: 'M12 4v16M8 7h8M12 4a2 2 0 1 0 0-.01M5 13a7 7 0 0 0 14 0' },
