@@ -15,7 +15,8 @@ export const router = createRouter({
     { path: '/', redirect: '/mapa' },
     { path: '/mapa', name: 'mapa', component: () => import('./views/MapaView.vue') },
     { path: '/login', name: 'login', component: () => import('./views/LoginView.vue') },
-    { path: '/cadastro', name: 'cadastro', component: () => import('./views/CadastroView.vue') },
+    { path: '/cadastro', name: 'cadastro', component: () => import('./views/LoginView.vue') },
+    { path: '/esqueci-senha', name: 'esqueci', component: () => import('./views/LoginView.vue') },
     { path: '/conta', name: 'conta', component: () => import('./views/ContaView.vue'), meta: { perfis: [] } },
     { path: '/configuracoes', redirect: '/conta' },
     { path: '/equipe', redirect: '/transportadora/motoristas' },
@@ -68,10 +69,13 @@ export const router = createRouter({
         { path: 'fila', redirect: '/terminal' },
         { path: 'cotas', component: cotas, props: { modo: 'terminal' } },
         { path: 'pedidos', component: pedidos, props: { soDoTerminal: true } },
+        { path: 'validar', component: () => import('./views/terminal/ValidarPedidosView.vue'), meta: { perfis: ['terminal'] } },
       ],
     },
     // Cliente: acompanha o pedido pelo código (aberto, como um código de rastreio)
     { path: '/cliente', name: 'cliente', component: () => import('./views/ClienteView.vue'), meta: { conta: 'cliente' } },
+    // Pedidos do cliente: ele cadastra com o código que já tem e o terminal valida (gera o PED)
+    { path: '/cliente/pedidos', name: 'cliente-pedidos', component: () => import('./views/cliente/PedidosClienteView.vue'), meta: { conta: 'cliente', perfis: ['cliente'] } },
     // Conta da triagem: duas páginas e a barra só com as abas dela (meta.conta); ?id= escolhe a triagem (admin)
     { path: '/triagem', name: 'triagem', component: () => import('./views/TriagemView.vue'), meta: { perfis: ['triagem', 'admin'], conta: 'triagem', secao: 'chegando' } },
     { path: '/triagem/vagas', name: 'triagem-vagas', component: () => import('./views/TriagemView.vue'), meta: { perfis: ['triagem', 'admin'], conta: 'triagem', secao: 'vagas' } },
