@@ -2,11 +2,12 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { type AlertaTransp, api, type Membro, type Viagem, type Viagens } from '../../api'
-import { ETAPAS, hora, STATUS } from '../../status'
+import { ETAPAS, hora } from '../../status'
 import { useSessao } from '../../stores/sessao'
+import PaginaTransp from './PaginaTransp.vue'
 import { useAtualizar } from './atualizar'
 
-// Início da transportadora: números do dia, alertas, próximas saídas, comparação com e sem o sistema e gráficos.
+// Início da transportadora: números do dia, comparação com e sem o sistema, próximas saídas, alertas e gráficos.
 const sessao = useSessao()
 type Comparacao = { agora: string; filaSemSistema: number; filaComSistema: number }
 const { dados, erro, carregando } = useAtualizar(
@@ -27,15 +28,15 @@ const conta = (f: (x: Viagem) => boolean) => v.value.filter(f).length
 const etapaDe = (x: Viagem) => ETAPAS.find((e) => (e.status as readonly string[]).includes(x.status))?.id
 const pontual = (x: Viagem) => !!x.chegadaPatio && !!x.janelaFim && x.chegadaPatio <= x.janelaFim
 
-const cards = computed(() => [
-  { rotulo: 'Viagens hoje', valor: v.value.length },
+const metricas = computed(() => [
+  { rotulo: 'Viagens hoje', valor: v.value.length, destaque: true },
   { rotulo: 'Na estrada', valor: conta((x) => etapaDe(x) === 'estrada') },
   { rotulo: 'No porto', valor: conta((x) => etapaDe(x) === 'porto') },
   { rotulo: 'Concluídas', valor: conta((x) => x.status === 'concluido') },
-  { rotulo: 'Atrasadas ou sem vaga', valor: conta((x) => x.status === 'atrasado' || x.status === 'perdeu_vaga'), alerta: true },
+  { rotulo: 'Atrasadas ou sem vaga', valor: conta((x) => x.status === 'atrasado' || x.status === 'perdeu_vaga') },
+  { rotulo: 'Viagens sem motorista', valor: conta((x) => !x.motoristaId && x.status !== 'concluido') },
   { rotulo: 'Toneladas', valor: Math.round(v.value.reduce((s, x) => s + x.toneladas, 0)).toLocaleString('pt-BR') },
   { rotulo: 'Motoristas', valor: dados.value.equipe.filter((m) => m.perfil === 'motorista').length },
-  { rotulo: 'Viagens sem motorista', valor: conta((x) => !x.motoristaId && x.status !== 'concluido'), alerta: true },
 ])
 
 // Saídas sugeridas na próxima hora (relógio da simulação) de quem ainda não saiu
@@ -46,103 +47,126 @@ const proximas = computed(() => {
     .sort((a, b) => +new Date(a.saidaSugerida!) - +new Date(b.saidaSugerida!))
 })
 
-type Barra = { rotulo: string; valor: number; cor: string }
-const graficos = computed(() => {
+type Barra = { rotulo: string; valor: number }
+const graficos = computed<{ titulo: string; barras: Barra[] }[]>(() => {
   const porCliente = new Map<string, number>()
   for (const x of v.value) porCliente.set(x.cliente, (porCliente.get(x.cliente) ?? 0) + 1)
   return [
+    { titulo: 'Viagens por etapa', barras: ETAPAS.map((e) => ({ rotulo: e.rotulo, valor: conta((x) => etapaDe(x) === e.id) })) },
     {
-      titulo: 'Viagens por etapa',
-      barras: ETAPAS.map((e) => ({ rotulo: e.rotulo, valor: conta((x) => etapaDe(x) === e.id), cor: STATUS[e.status[e.status.length - 1]].cor })),
-    },
-    {
-      titulo: 'Pontualidade (chegada até o fim da janela)',
+      titulo: 'Pontualidade',
       barras: [
-        { rotulo: 'No horário', valor: conta(pontual), cor: '#05944f' },
-        { rotulo: 'Fora da janela', valor: conta((x) => !!x.chegadaPatio && !pontual(x)), cor: '#ffc043' },
-        { rotulo: 'Perdeu a vaga', valor: conta((x) => x.status === 'perdeu_vaga'), cor: '#e11900' },
-        { rotulo: 'Ainda não chegou', valor: conta((x) => !x.chegadaPatio && x.status !== 'perdeu_vaga'), cor: '#757575' },
+        { rotulo: 'No horário', valor: conta(pontual) },
+        { rotulo: 'Fora da janela', valor: conta((x) => !!x.chegadaPatio && !pontual(x)) },
+        { rotulo: 'Perdeu a vaga', valor: conta((x) => x.status === 'perdeu_vaga') },
+        { rotulo: 'Ainda não chegou', valor: conta((x) => !x.chegadaPatio && x.status !== 'perdeu_vaga') },
       ],
     },
     {
       titulo: 'Exportação e importação',
       barras: [
-        { rotulo: 'Exportação', valor: conta((x) => x.navio?.tipoOperacao === 'exportacao'), cor: '#276ef1' },
-        { rotulo: 'Importação', valor: conta((x) => x.navio?.tipoOperacao === 'importacao'), cor: '#ff6937' },
+        { rotulo: 'Exportação', valor: conta((x) => x.navio?.tipoOperacao === 'exportacao') },
+        { rotulo: 'Importação', valor: conta((x) => x.navio?.tipoOperacao === 'importacao') },
       ],
     },
-    { titulo: 'Viagens por cliente', barras: [...porCliente].sort((a, b) => b[1] - a[1]).map(([rotulo, valor]) => ({ rotulo, valor, cor: '#000000' })) },
-  ] satisfies { titulo: string; barras: Barra[] }[]
+    { titulo: 'Viagens por cliente', barras: [...porCliente].sort((a, b) => b[1] - a[1]).map(([rotulo, valor]) => ({ rotulo, valor })) },
+  ]
 })
 const largura = (b: Barra, barras: Barra[]) => `${(b.valor / Math.max(1, ...barras.map((x) => x.valor))) * 100}%`
-const COR_ALERTA: Record<string, string> = { pausa: '#e11900', perdeu_vaga: '#e11900', recalculo: '#ffc043', retomada: '#05944f' }
 </script>
 
 <template>
-  <main class="overflow-y-auto p-4 sm:p-6">
-    <div class="mx-auto max-w-6xl">
-      <h1 class="text-[24px] font-bold">{{ sessao.usuario?.organizacao?.nome ?? 'Transportadora' }}</h1>
-      <p class="mb-4 text-tinta-2">
-        Resumo do dia<span v-if="dados.agora"> · relógio da operação {{ hora(dados.agora) }}</span>. Atualiza sozinho a cada 30 segundos.
-      </p>
-      <p v-if="erro" role="alert" class="mb-4 text-perigo">{{ erro }}</p>
-      <p v-else-if="!carregando && !v.length" class="mb-4">Nenhum caminhão ligado a esta transportadora ainda.</p>
+  <PaginaTransp :titulo="sessao.usuario?.organizacao?.nome ?? 'Transportadora'">
+    <template #sub>
+      Resumo do dia<span v-if="dados.agora"> · relógio da operação {{ hora(dados.agora) }}</span> · atualiza a cada 30 segundos
+    </template>
+    <template #acoes>
+      <RouterLink to="/transportadora/viagens" class="tp-botao">Ver viagens</RouterLink>
+    </template>
 
-      <section aria-label="Resumo" class="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <div v-for="c in cards" :key="c.rotulo" class="rounded-xl bg-fundo-2 p-4">
-          <p class="text-[13px] text-tinta-2">{{ c.rotulo }}</p>
-          <p class="num text-[28px] font-bold" :class="c.alerta && c.valor ? 'text-perigo' : ''">{{ carregando ? '…' : c.valor }}</p>
-        </div>
+    <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
+    <p v-else-if="!carregando && !v.length" class="tp-vazio">Nenhum caminhão ligado a esta transportadora ainda.</p>
+
+    <dl class="tp-grade metricas" aria-label="Resumo do dia">
+      <div v-for="m in metricas" :key="m.rotulo" class="tp-metrica" :class="{ destaque: m.destaque }">
+        <dt>{{ m.rotulo }}</dt>
+        <dd>{{ carregando ? '…' : m.valor }}</dd>
+      </div>
+    </dl>
+
+    <div class="tp-grade g3">
+      <section class="tp-cartao" aria-labelledby="t-comp">
+        <h2 id="t-comp">Com e sem o sistema</h2>
+        <dl class="tp-dados">
+          <div><dt>Fila na BR-280 se todos saíssem às 08:00</dt><dd class="comp tp-num">{{ dados.comparacao?.filaSemSistema ?? '…' }}</dd></div>
+          <div><dt>Esperando no pátio de triagem agora</dt><dd class="comp tp-num">{{ dados.comparacao?.filaComSistema ?? '…' }}</dd></div>
+        </dl>
+        <p class="tp-nota">Caminhões, no relógio da operação.</p>
       </section>
 
-      <section class="mt-3 grid gap-3 lg:grid-cols-3">
-        <div class="rounded-xl bg-fundo-2 p-4" aria-labelledby="t-comp">
-          <h2 id="t-comp" class="mb-2 font-bold">Com e sem o sistema</h2>
-          <p class="text-[14px] text-tinta-2">Se todos saíssem às 08:00, agora haveria na fila da BR-280:</p>
-          <p class="num text-[32px] font-bold text-perigo">{{ dados.comparacao?.filaSemSistema ?? '…' }} <span class="text-[15px] font-medium">caminhões</span></p>
-          <p class="text-[14px] text-tinta-2">Com o sistema, esperando no pátio de triagem:</p>
-          <p class="num text-[32px] font-bold text-sucesso">{{ dados.comparacao?.filaComSistema ?? '…' }} <span class="text-[15px] font-medium">caminhões</span></p>
-        </div>
-
-        <div class="rounded-xl bg-fundo-2 p-4" aria-labelledby="t-prox">
-          <h2 id="t-prox" class="mb-2 font-bold">Próximas saídas (1 hora)</h2>
-          <p v-if="!proximas.length" class="text-tinta-2">Nenhuma saída na próxima hora.</p>
-          <ul class="grid gap-2 text-[14px]">
-            <li v-for="x in proximas.slice(0, 6)" :key="x.id" class="flex justify-between gap-2">
-              <span><strong class="num">{{ hora(x.saidaSugerida) }}</strong> · {{ x.placa }}</span>
-              <span class="truncate text-tinta-2" :class="!x.motoristaId ? 'text-perigo' : ''">{{ x.motoristaId ? x.motorista : 'sem motorista' }}</span>
-            </li>
-          </ul>
-          <RouterLink v-if="proximas.length > 6" to="/transportadora/viagens" class="mt-2 inline-block text-[14px] underline">Ver todas ({{ proximas.length }})</RouterLink>
-        </div>
-
-        <div class="rounded-xl bg-fundo-2 p-4" aria-labelledby="t-alertas">
-          <h2 id="t-alertas" class="mb-2 font-bold">Alertas de hoje</h2>
-          <p v-if="!dados.alertas.length" class="text-tinta-2">Nenhum alerta.</p>
-          <ul class="grid max-h-56 gap-2 overflow-y-auto text-[14px]" aria-live="polite">
-            <li v-for="a in dados.alertas" :key="a.id" class="flex gap-2">
-              <span class="mt-1.5 size-2 shrink-0 rounded-full" :style="{ background: COR_ALERTA[a.tipo] ?? '#757575' }" aria-hidden="true" />
-              <span><strong class="num">{{ hora(a.hora) }}</strong> {{ a.descricao }}</span>
-            </li>
-          </ul>
-        </div>
+      <section class="tp-cartao" aria-labelledby="t-prox">
+        <h2 id="t-prox">Próximas saídas <small>próxima hora</small></h2>
+        <p v-if="!proximas.length" class="tp-nota">Nenhuma saída na próxima hora.</p>
+        <ul v-else class="tp-lista">
+          <li v-for="x in proximas.slice(0, 5)" :key="x.id" class="saida">
+            <strong class="tp-num">{{ hora(x.saidaSugerida) }}</strong>
+            <span class="tp-mono">{{ x.placa }}</span>
+            <span class="motorista" :class="{ 'tp-fraco': !x.motoristaId }">{{ x.motoristaId ? x.motorista : 'Sem motorista' }}</span>
+          </li>
+        </ul>
+        <RouterLink v-if="proximas.length > 5" to="/transportadora/viagens" class="tp-link">Ver todas ({{ proximas.length }})</RouterLink>
       </section>
 
-      <section aria-label="Gráficos" class="mt-3 grid gap-3 md:grid-cols-2">
-        <figure v-for="g in graficos" :key="g.titulo" class="rounded-xl bg-fundo-2 p-4">
-          <figcaption class="mb-3 font-bold">{{ g.titulo }}</figcaption>
-          <p v-if="!g.barras.length" class="text-tinta-2">Sem dados.</p>
-          <dl class="grid gap-2">
-            <div v-for="b in g.barras" :key="b.rotulo" class="grid grid-cols-[minmax(0,8.5rem)_1fr_2rem] items-center gap-2 text-[13px]">
-              <dt class="truncate" :title="b.rotulo">{{ b.rotulo }}</dt>
-              <div class="h-3 rounded-full bg-fundo-3" aria-hidden="true">
-                <div class="h-3 rounded-full" :style="{ width: largura(b, g.barras), background: b.cor }" />
-              </div>
-              <dd class="num text-right font-medium">{{ b.valor }}</dd>
-            </div>
-          </dl>
-        </figure>
+      <section class="tp-cartao" aria-labelledby="t-alertas">
+        <h2 id="t-alertas">Alertas de hoje</h2>
+        <p v-if="!dados.alertas.length" class="tp-nota">Nenhum alerta.</p>
+        <ul v-else class="tp-lista alertas" aria-live="polite">
+          <li v-for="a in dados.alertas" :key="a.id">
+            <strong class="tp-num">{{ hora(a.hora) }}</strong> {{ a.descricao }}
+          </li>
+        </ul>
       </section>
     </div>
-  </main>
+
+    <div class="tp-grade g2">
+      <figure v-for="g in graficos" :key="g.titulo" class="tp-cartao">
+        <figcaption><h3>{{ g.titulo }}</h3></figcaption>
+        <p v-if="!g.barras.length" class="tp-nota">Sem dados.</p>
+        <dl class="tp-barras">
+          <div v-for="b in g.barras" :key="b.rotulo">
+            <dt :title="b.rotulo">{{ b.rotulo }}</dt>
+            <span class="tp-trilho" aria-hidden="true"><div :style="{ width: largura(b, g.barras) }" /></span>
+            <dd>{{ b.valor }}</dd>
+          </div>
+        </dl>
+      </figure>
+    </div>
+  </PaginaTransp>
 </template>
+
+<style scoped>
+.comp {
+  font-size: 28px;
+  font-weight: 700;
+  text-align: right;
+}
+.saida {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+.motorista {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+.alertas {
+  max-height: 240px;
+  overflow-y: auto;
+}
+figure {
+  margin: 0;
+}
+</style>

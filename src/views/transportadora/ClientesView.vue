@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { api, type Viagem, type Viagens } from '../../api'
-import { hora, STATUS } from '../../status'
+import { hora } from '../../status'
+import PaginaTransp from './PaginaTransp.vue'
+import SeloStatus from './SeloStatus.vue'
 import { useAtualizar } from './atualizar'
 
 // Clientes: as empresas donas da carga que a transportadora atende hoje, com viagens e toneladas de cada uma.
@@ -10,6 +12,7 @@ const { dados, erro, carregando } = useAtualizar(() => api.get<Viagens>('/transp
 const TIPO: Record<string, string> = { exportador: 'Exportador', importador: 'Importador', cooperativa: 'Cooperativa' }
 const pontual = (v: Viagem) => !!v.chegadaPatio && !!v.janelaFim && v.chegadaPatio <= v.janelaFim
 const tons = (vs: Viagem[]) => vs.reduce((s, v) => s + v.toneladas, 0)
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
 
 const clientes = computed(() => {
   const m = new Map<number, Viagem[]>()
@@ -29,142 +32,107 @@ const clientes = computed(() => {
         toneladas: tons(vs),
         entregues: tons(concluidas),
         navios: [...new Set(vs.map((v) => v.navio && `${v.navio.nome} (${v.navio.tipoOperacao === 'exportacao' ? 'exportação' : 'importação'} de ${v.navio.produto.toLowerCase()})`).filter(Boolean))],
-        pontualidade: chegaram.length ? `${chegaram.filter(pontual).length} de ${chegaram.length}` : '—',
+        pontualidade: chegaram.length ? `${chegaram.filter(pontual).length}/${chegaram.length}` : '—',
       }
     })
     .sort((a, b) => b.toneladas - a.toneladas)
 })
 const aberto = ref<number | null>(null)
-const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
 </script>
 
 <template>
-  <main class="pagina-simples larga">
-    <h1>Clientes</h1>
-    <p class="legenda">Empresas donas da carga que a transportadora atende hoje.</p>
-    <p v-if="erro" role="alert" class="erro">{{ erro }}</p>
-    <p v-else-if="carregando">Carregando…</p>
-    <p v-else-if="!clientes.length">Nenhum cliente com viagens hoje.</p>
+  <PaginaTransp titulo="Clientes" :sub="`${clientes.length} empresas donas da carga atendidas hoje`">
+    <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
+    <p v-else-if="carregando" class="tp-nota">Carregando…</p>
+    <p v-else-if="!clientes.length" class="tp-vazio">Nenhum cliente com viagens hoje.</p>
 
-    <ul class="cartoes">
-      <li v-for="c in clientes" :key="c.id">
+    <ul class="tp-grade g2 cartoes">
+      <li v-for="c in clientes" :key="c.id" class="tp-cartao">
         <div class="cabeca">
           <h2>{{ c.nome }}</h2>
-          <span class="selo">{{ c.tipo }} · {{ c.cidade }}</span>
+          <span class="tp-selo neutro">{{ c.tipo }} · {{ c.cidade }}</span>
         </div>
         <dl class="numeros">
-          <div><dt>Viagens hoje</dt><dd class="num">{{ c.viagens.length }}</dd></div>
-          <div><dt>Em andamento</dt><dd class="num">{{ c.andamento }}</dd></div>
-          <div><dt>Concluídas</dt><dd class="num">{{ c.concluidas }}</dd></div>
-          <div><dt>Pontuais</dt><dd class="num">{{ c.pontualidade }}</dd></div>
+          <div><dt>Viagens</dt><dd>{{ c.viagens.length }}</dd></div>
+          <div><dt>Em andamento</dt><dd>{{ c.andamento }}</dd></div>
+          <div><dt>Concluídas</dt><dd>{{ c.concluidas }}</dd></div>
+          <div><dt>Pontuais</dt><dd>{{ c.pontualidade }}</dd></div>
         </dl>
-        <p class="rotulo-barra">{{ c.entregues.toLocaleString('pt-BR') }} t entregues de {{ c.toneladas.toLocaleString('pt-BR') }} t ({{ pct(c.entregues, c.toneladas) }}%)</p>
-        <div class="barra" role="progressbar" :aria-valuenow="pct(c.entregues, c.toneladas)" aria-valuemin="0" aria-valuemax="100" :aria-label="`Toneladas entregues para ${c.nome}`">
-          <div :style="{ width: `${pct(c.entregues, c.toneladas)}%` }" />
+        <div class="progresso">
+          <p>
+            <strong class="tp-num">{{ pct(c.entregues, c.toneladas) }}%</strong> entregue
+            <span class="tp-fraco tp-num">· {{ c.entregues.toLocaleString('pt-BR') }} de {{ c.toneladas.toLocaleString('pt-BR') }} t</span>
+          </p>
+          <span class="tp-trilho" role="progressbar" :aria-valuenow="pct(c.entregues, c.toneladas)" aria-valuemin="0" aria-valuemax="100" :aria-label="`Toneladas entregues para ${c.nome}`">
+            <div :style="{ width: `${pct(c.entregues, c.toneladas)}%` }" />
+          </span>
         </div>
-        <p class="legenda">Navios: {{ c.navios.join(', ') || '—' }}</p>
-        <button type="button" class="link" :aria-expanded="aberto === c.id" @click="aberto = aberto === c.id ? null : c.id">
-          {{ aberto === c.id ? 'Esconder viagens' : 'Ver viagens' }}
+        <p class="tp-nota">Navios: {{ c.navios.join(', ') || '—' }}</p>
+        <button type="button" class="tp-link" :aria-expanded="aberto === c.id" @click="aberto = aberto === c.id ? null : c.id">
+          {{ aberto === c.id ? 'Esconder viagens' : `Ver as ${c.viagens.length} viagens` }}
         </button>
-        <table v-if="aberto === c.id">
-          <thead>
-            <tr><th>Placa</th><th>Motorista</th><th>Status</th><th>Saída</th><th>Janela</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="v in c.viagens" :key="v.id">
-              <td class="num">{{ v.placa }}</td>
-              <td>{{ v.motorista }}</td>
-              <td><span class="ponto" :style="{ background: STATUS[v.status].cor }" aria-hidden="true" />{{ STATUS[v.status].rotulo }}</td>
-              <td class="num">{{ hora(v.saidaSugerida) }}</td>
-              <td class="num">{{ v.janelaInicio ? `${hora(v.janelaInicio)}–${hora(v.janelaFim)}` : '—' }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div v-if="aberto === c.id" class="tp-tabela">
+          <table>
+            <thead>
+              <tr><th>Placa</th><th>Status</th><th>Motorista</th><th>Saída</th><th>Janela</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="v in c.viagens" :key="v.id">
+                <td class="tp-mono">{{ v.placa }}</td>
+                <td><SeloStatus :status="v.status" /></td>
+                <td :class="{ 'tp-fraco': !v.motoristaId }">{{ v.motoristaId ? v.motorista : 'Sem motorista' }}</td>
+                <td class="tp-num">{{ hora(v.saidaSugerida) }}</td>
+                <td class="tp-num">{{ v.janelaInicio ? `${hora(v.janelaInicio)}–${hora(v.janelaFim)}` : '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </li>
     </ul>
-  </main>
+  </PaginaTransp>
 </template>
 
 <style scoped>
-.legenda {
-  color: var(--color-tinta-2);
-  font-size: 14px;
-}
 .cartoes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
-  gap: 12px;
+  margin: 0;
   padding: 0;
   list-style: none;
-}
-.cartoes li {
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  min-width: 0;
-  padding: 16px;
-  border-radius: 12px;
-  background: var(--color-fundo-2);
 }
 .cabeca {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
 }
 .cabeca h2 {
   margin: 0;
-}
-.selo {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--color-fundo);
-  font-size: 13px;
+  font-size: 18px;
 }
 .numeros {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+  margin: 0;
 }
 .numeros dt {
-  font-size: 12px;
   color: var(--color-tinta-2);
+  font-size: 12px;
 }
 .numeros dd {
   margin: 0;
   font-size: 22px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
-.rotulo-barra {
-  font-size: 14px;
+.progresso {
+  display: grid;
+  gap: 6px;
 }
-.barra {
-  height: 10px;
-  border-radius: 999px;
-  background: var(--color-fundo-3);
+.progresso p {
+  margin: 0;
 }
-.barra div {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--color-sucesso);
-}
-.pagina-simples .link {
+.tp-link {
   justify-self: start;
-  height: auto;
-  padding: 0;
-  background: none;
-  color: var(--color-tinta);
-  text-decoration: underline;
-}
-td {
-  white-space: nowrap;
-}
-.ponto {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
-  border-radius: 50%;
 }
 </style>

@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { type Atividade, api, type Membro, type SituacaoMotorista } from '../../api'
 import { STATUS } from '../../status'
 import { podeGerir, useSessao } from '../../stores/sessao'
+import PaginaTransp from './PaginaTransp.vue'
 import { useAtualizar } from './atualizar'
 
 // Motoristas ou operadores: listar, ver detalhes, adicionar (acesso por email), reenviar acesso e apagar.
@@ -14,7 +15,7 @@ const singular = computed(() => nomes[props.perfil][1])
 const sessao = useSessao()
 const gere = computed(() => podeGerir(sessao.usuario))
 
-const { dados, erro: erroLista, atualizar } = useAtualizar(
+const { dados, erro: erroLista, carregando, atualizar } = useAtualizar(
   async () => {
     const [equipe, atividades] = await Promise.all([
       api.get<Membro[]>('/transportadora/equipe'),
@@ -26,12 +27,17 @@ const { dados, erro: erroLista, atualizar } = useAtualizar(
 )
 const lista = computed(() => dados.value.equipe.filter((m) => m.perfil === props.perfil))
 
-const SITUACAO: Record<SituacaoMotorista, { rotulo: string; cor: string }> = {
-  livre: { rotulo: 'Livre', cor: '#05944f' },
-  escalado: { rotulo: 'Escalado', cor: '#276ef1' },
-  em_viagem: { rotulo: 'Em viagem', cor: '#ff6937' },
-  no_porto: { rotulo: 'No porto', cor: '#ffc043' },
+const SITUACAO: Record<SituacaoMotorista, { rotulo: string; classe: string }> = {
+  livre: { rotulo: 'Livre', classe: 'origem' },
+  escalado: { rotulo: 'Escalado', classe: 'origem' },
+  em_viagem: { rotulo: 'Em viagem', classe: 'estrada' },
+  no_porto: { rotulo: 'No porto', classe: 'porto' },
 }
+const resumo = computed(() =>
+  props.perfil === 'motorista'
+    ? (['livre', 'escalado', 'em_viagem', 'no_porto'] as SituacaoMotorista[]).map((s) => ({ rotulo: SITUACAO[s].rotulo, valor: lista.value.filter((m) => m.situacao === s).length }))
+    : [],
+)
 
 // CNH: vencida ou vencendo em até 30 dias
 function cnh(m: Membro) {
@@ -60,7 +66,6 @@ async function acao(fn: () => Promise<unknown>, ok: string) {
     ocupado.value = false
   }
 }
-
 const adicionar = () => {
   const corpo = props.perfil === 'motorista' ? { perfil: 'motorista', ...novo } : { perfil: 'operador', nome: novo.nome, email: novo.email }
   const [nome, email] = [novo.nome, novo.email]
@@ -80,179 +85,142 @@ const apagar = (m: Membro) => {
 </script>
 
 <template>
-  <main class="pagina-simples larga">
-    <h1>{{ titulo }}</h1>
-    <p v-if="!gere" class="legenda">Você está como operador: pode ver a equipe, mas só a transportadora cadastra, reenvia acesso ou apaga.</p>
-    <p v-if="aviso" role="status">{{ aviso }}</p>
-    <p v-if="erro || erroLista" role="alert" class="erro">{{ erro || erroLista }}</p>
+  <PaginaTransp :titulo="titulo" :sub="gere ? `${lista.length} cadastrados · o acesso de cada um chega por email` : 'Você está como operador: pode ver a equipe, mas só a transportadora cadastra, reenvia acesso ou apaga.'">
+    <p v-if="aviso" role="status" class="tp-aviso">{{ aviso }}</p>
+    <p v-if="erro || erroLista" role="alert" class="tp-erro">{{ erro || erroLista }}</p>
 
-    <h2>Cadastrados ({{ lista.length }})</h2>
-    <p v-if="!lista.length">Nenhum {{ singular }} cadastrado ainda.</p>
-    <ul v-else class="lista">
-      <li v-for="m in lista" :key="m.id">
-        <div class="linha">
-          <button type="button" class="link" :aria-expanded="aberto === m.id" @click="aberto = aberto === m.id ? null : m.id">{{ m.nome }}</button>
-          <span v-if="perfil === 'motorista'" class="selo" :style="{ '--cor': SITUACAO[m.situacao].cor }">
-            {{ SITUACAO[m.situacao].rotulo }}<template v-if="m.caminhao"> · {{ m.caminhao.placa }}</template>
-          </span>
-          <span v-if="cnh(m)?.aviso" class="selo alerta">CNH {{ cnh(m)!.aviso }}</span>
-          <span class="email">{{ m.email }}</span>
-          <span v-if="gere" class="botoes">
-            <button type="button" class="secundario" :disabled="ocupado" :aria-label="`Reenviar acesso de ${m.nome}`" @click="reenviar(m)">Reenviar acesso</button>
-            <button type="button" class="apagar" :disabled="ocupado" :aria-label="`Apagar ${m.nome}`" @click="apagar(m)">Apagar</button>
-          </span>
-        </div>
-        <dl v-if="aberto === m.id" class="detalhes">
-          <div><dt>Email</dt><dd>{{ m.email }}</dd></div>
-          <template v-if="m.perfil === 'motorista'">
-            <div><dt>CNH</dt><dd>{{ m.dados.cnh ?? '—' }}</dd></div>
-            <div><dt>Validade da CNH</dt><dd>{{ cnh(m)?.data ?? 'não informada' }}<strong v-if="cnh(m)?.aviso" class="erro"> ({{ cnh(m)!.aviso }})</strong></dd></div>
-            <div><dt>Telefone</dt><dd>{{ m.dados.telefone || '—' }}</dd></div>
-            <div><dt>Caminhão hoje</dt><dd>{{ m.caminhao ? `${m.caminhao.placa} · ${STATUS[m.caminhao.status].rotulo}` : 'nenhum' }}</dd></div>
-            <div><dt>Viagens hoje</dt><dd>{{ m.viagens }} ({{ m.concluidas }} concluídas)</dd></div>
-            <div><dt>Pontualidade</dt><dd>{{ m.chegaram ? `${m.pontuais} de ${m.chegaram} chegaram dentro da janela` : 'ainda sem chegadas' }}</dd></div>
-          </template>
-          <div><dt>Cadastrado em</dt><dd>{{ new Date(m.criadoEm).toLocaleString('pt-BR') }}</dd></div>
-        </dl>
-      </li>
-    </ul>
+    <dl v-if="resumo.length" class="tp-grade metricas">
+      <div v-for="r in resumo" :key="r.rotulo" class="tp-metrica"><dt>{{ r.rotulo }}</dt><dd>{{ r.valor }}</dd></div>
+    </dl>
 
-    <template v-if="gere">
-      <h2>Adicionar {{ singular }}</h2>
-      <form @submit.prevent="adicionar">
-        <label>Nome <input v-model="novo.nome" required maxlength="120" /></label>
-        <label>Email <input v-model="novo.email" type="email" required /></label>
-        <template v-if="perfil === 'motorista'">
-          <label>CNH <input v-model="novo.cnh" required maxlength="20" inputmode="numeric" /></label>
-          <label>Validade da CNH <input v-model="novo.cnhValidade" type="date" /></label>
-          <label>Telefone <input v-model="novo.telefone" type="tel" maxlength="30" /></label>
-        </template>
-        <button :disabled="ocupado">{{ ocupado ? 'Enviando…' : 'Cadastrar e enviar acesso' }}</button>
-      </form>
-    </template>
-
-    <template v-if="perfil === 'operador'">
-      <h2>O que o operador pode fazer</h2>
-      <ul class="permissoes">
-        <li>Ver o início, as importações e exportações, o mapa, os motoristas e os operadores</li>
-        <li>Atribuir e trocar o motorista de cada viagem</li>
-        <li>Não pode cadastrar, reenviar acesso ou apagar ninguém, nem mudar o perfil ou a frota</li>
-      </ul>
-
-      <h2>Registro de atividades</h2>
-      <p v-if="!dados.atividades.length">Nada registrado ainda.</p>
-      <ol v-else class="atividades">
-        <li v-for="a in dados.atividades" :key="a.id">
-          <span class="num quando">{{ new Date(a.criadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) }}</span>
-          <strong>{{ a.usuarioNome }}</strong> {{ a.descricao.charAt(0).toLowerCase() + a.descricao.slice(1) }}
+    <section class="tp-cartao" :aria-label="`${titulo} cadastrados`">
+      <p v-if="!carregando && !lista.length" class="tp-vazio">Nenhum {{ singular }} cadastrado ainda.</p>
+      <ul v-else class="tp-lista">
+        <li v-for="m in lista" :key="m.id">
+          <div class="linha">
+            <span class="avatar" aria-hidden="true">{{ m.nome.charAt(0).toUpperCase() }}</span>
+            <div class="quem">
+              <button type="button" class="tp-link nome" :aria-expanded="aberto === m.id" @click="aberto = aberto === m.id ? null : m.id">{{ m.nome }}</button>
+              <span class="tp-nota">{{ m.email }}</span>
+            </div>
+            <div class="selos">
+              <span v-if="perfil === 'motorista'" class="tp-selo" :class="SITUACAO[m.situacao].classe">
+                {{ SITUACAO[m.situacao].rotulo }}<template v-if="m.caminhao && m.situacao !== 'livre'"> · {{ m.caminhao.placa }}</template>
+              </span>
+              <span v-if="cnh(m)?.aviso" class="tp-selo alerta">CNH {{ cnh(m)!.aviso }}</span>
+            </div>
+            <div v-if="gere" class="botoes">
+              <button type="button" class="tp-botao-2 peq" :disabled="ocupado" :aria-label="`Reenviar acesso de ${m.nome}`" @click="reenviar(m)">Reenviar acesso</button>
+              <button type="button" class="tp-botao-linha peq" :disabled="ocupado" :aria-label="`Apagar ${m.nome}`" @click="apagar(m)">Apagar</button>
+            </div>
+          </div>
+          <dl v-if="aberto === m.id" class="tp-dados detalhes">
+            <template v-if="m.perfil === 'motorista'">
+              <div><dt>CNH</dt><dd>{{ m.dados.cnh ?? '—' }}</dd></div>
+              <div><dt>Validade da CNH</dt><dd>{{ cnh(m)?.data ?? 'Não informada' }}<strong v-if="cnh(m)?.aviso"> ({{ cnh(m)!.aviso }})</strong></dd></div>
+              <div><dt>Telefone</dt><dd>{{ m.dados.telefone || '—' }}</dd></div>
+              <div><dt>Caminhão hoje</dt><dd>{{ m.caminhao ? `${m.caminhao.placa} · ${STATUS[m.caminhao.status].rotulo}` : 'Nenhum' }}</dd></div>
+              <div><dt>Viagens hoje</dt><dd>{{ m.viagens }} ({{ m.concluidas }} concluídas)</dd></div>
+              <div><dt>Pontualidade</dt><dd>{{ m.chegaram ? `${m.pontuais} de ${m.chegaram} chegaram dentro da janela` : 'Ainda sem chegadas' }}</dd></div>
+            </template>
+            <div><dt>Cadastrado em</dt><dd>{{ new Date(m.criadoEm).toLocaleString('pt-BR') }}</dd></div>
+          </dl>
         </li>
-      </ol>
-    </template>
-  </main>
+      </ul>
+    </section>
+
+    <section v-if="gere" class="tp-cartao cinza" aria-labelledby="t-add">
+      <h2 id="t-add">Adicionar {{ singular }}</h2>
+      <form class="tp-form" @submit.prevent="adicionar">
+        <label class="tp-campo">Nome <input v-model="novo.nome" required maxlength="120" /></label>
+        <label class="tp-campo">Email <input v-model="novo.email" type="email" required /></label>
+        <template v-if="perfil === 'motorista'">
+          <label class="tp-campo">CNH <input v-model="novo.cnh" required maxlength="20" inputmode="numeric" /></label>
+          <label class="tp-campo">Validade da CNH <input v-model="novo.cnhValidade" type="date" /></label>
+          <label class="tp-campo">Telefone <input v-model="novo.telefone" type="tel" maxlength="30" /></label>
+        </template>
+        <button class="tp-botao" :disabled="ocupado">{{ ocupado ? 'Enviando…' : 'Cadastrar e enviar acesso' }}</button>
+      </form>
+    </section>
+
+    <div v-if="perfil === 'operador'" class="tp-grade g2">
+      <section class="tp-cartao" aria-labelledby="t-perm">
+        <h2 id="t-perm">O que o operador pode fazer</h2>
+        <ul class="tp-lista permissoes">
+          <li><strong>Pode</strong> ver o início, as viagens, o mapa, os transportes, os clientes e a equipe</li>
+          <li><strong>Pode</strong> atribuir e trocar o motorista de cada viagem</li>
+          <li><strong>Não pode</strong> cadastrar, reenviar acesso ou apagar ninguém, nem mudar o perfil ou a frota</li>
+        </ul>
+      </section>
+      <section class="tp-cartao" aria-labelledby="t-ativ">
+        <h2 id="t-ativ">Registro de atividades</h2>
+        <p v-if="!dados.atividades.length" class="tp-nota">Nada registrado ainda.</p>
+        <ol v-else class="tp-lista atividades">
+          <li v-for="a in dados.atividades" :key="a.id">
+            <span class="tp-nota tp-num">{{ new Date(a.criadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) }}</span>
+            <span><strong>{{ a.usuarioNome }}</strong> {{ a.descricao.charAt(0).toLowerCase() + a.descricao.slice(1) }}</span>
+          </li>
+        </ol>
+      </section>
+    </div>
+  </PaginaTransp>
 </template>
 
 <style scoped>
-.legenda {
-  color: var(--color-tinta-2);
-  font-size: 14px;
-}
-.lista {
-  display: grid;
-  gap: 8px;
-  padding: 0;
-  list-style: none;
-}
-.lista li {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--color-fundo-2);
-}
 .linha {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  gap: 8px 12px;
 }
-.email {
-  color: var(--color-tinta-2);
-  font-size: 14px;
-  word-break: break-all;
-}
-.selo {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--color-fundo);
-  font-size: 13px;
-  font-weight: 500;
-}
-.selo::before {
-  content: '';
-  width: 8px;
-  height: 8px;
+.avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  background: var(--cor, var(--color-perigo));
+  background: var(--color-tinta);
+  color: #fff;
+  font-weight: 700;
 }
-.selo.alerta {
-  color: var(--color-perigo);
-  background: var(--color-perigo-fundo);
+.quem {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+.nome {
+  justify-self: start;
+  font-weight: 700;
+}
+.quem .tp-nota {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .botoes {
   display: flex;
   gap: 6px;
   margin-left: auto;
 }
-.pagina-simples .link {
-  height: auto;
-  padding: 0;
-  background: none;
-  color: var(--color-tinta);
-  font-weight: 700;
-  text-decoration: underline;
-}
-.pagina-simples .botoes button {
-  height: 32px;
-  margin: 0;
-  font-size: 14px;
-}
-.pagina-simples .secundario {
-  background: var(--color-fundo-3);
-  color: var(--color-tinta);
-}
-.pagina-simples .apagar {
-  background: var(--color-perigo-fundo);
-  color: var(--color-perigo);
-}
 .detalhes {
-  display: grid;
-  gap: 4px;
-  margin-top: 8px;
-  font-size: 14px;
+  margin: 12px 0 0 52px;
 }
-.detalhes div {
-  display: flex;
-  gap: 8px;
-}
-.detalhes dt {
-  min-width: 130px;
-  color: var(--color-tinta-2);
-}
-.permissoes {
-  padding-left: 20px;
-  list-style: disc;
-  font-size: 14px;
+@media (max-width: 480px) {
+  .detalhes {
+    margin-left: 0;
+  }
 }
 .atividades {
-  display: grid;
-  gap: 6px;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
+  max-height: 320px;
+  overflow-y: auto;
 }
-.quando {
-  color: var(--color-tinta-2);
-  margin-right: 6px;
+.atividades li {
+  display: grid;
+  gap: 2px;
 }
 </style>

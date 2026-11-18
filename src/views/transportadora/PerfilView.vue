@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '../../api'
 import { podeGerir, useSessao } from '../../stores/sessao'
+import PaginaTransp from './PaginaTransp.vue'
 import { useAtualizar } from './atualizar'
 
 // Perfil da transportadora: dados aprovados pelo porto e contato editável. A frota fica em Transportes.
@@ -35,68 +36,51 @@ const salvarContato = () =>
 </script>
 
 <template>
-  <main class="pagina-simples larga">
-    <h1>Perfil</h1>
-    <p v-if="erro" role="alert" class="erro">{{ erro }}</p>
-    <p v-if="msg" role="status">{{ msg }}</p>
-    <p v-if="falha" role="alert" class="erro">{{ falha }}</p>
+  <PaginaTransp titulo="Perfil" sub="Dados da transportadora aprovados pelo porto">
+    <p v-if="msg" role="status" class="tp-aviso">{{ msg }}</p>
+    <p v-if="erro || falha" role="alert" class="tp-erro">{{ erro || falha }}</p>
 
-    <template v-if="p">
-      <h2>Dados da empresa</h2>
-      <dl class="dados">
-        <div><dt>Razão social</dt><dd>{{ p.nome }}</dd></div>
-        <div><dt>CNPJ</dt><dd>{{ p.documento }}</dd></div>
-        <div><dt>RNTRC (ANTT)</dt><dd>{{ p.dados.rntrc ?? '—' }}</dd></div>
-        <div><dt>Cliente desde</dt><dd>{{ new Date(p.criadoEm).toLocaleDateString('pt-BR') }}</dd></div>
-      </dl>
+    <div v-if="p" class="tp-grade g2">
+      <section class="tp-cartao" aria-labelledby="t-empresa">
+        <h2 id="t-empresa">Empresa</h2>
+        <dl class="tp-dados">
+          <div><dt>Razão social</dt><dd>{{ p.nome }}</dd></div>
+          <div><dt>CNPJ</dt><dd class="tp-num">{{ p.documento }}</dd></div>
+          <div><dt>RNTRC (ANTT)</dt><dd>{{ p.dados.rntrc ?? '—' }}</dd></div>
+          <div><dt>Cliente desde</dt><dd class="tp-num">{{ new Date(p.criadoEm).toLocaleDateString('pt-BR') }}</dd></div>
+        </dl>
+        <p class="tp-nota">Caminhões e frota ficam em <RouterLink to="/transportadora/transportes" class="tp-link">Transportes</RouterLink>.</p>
+      </section>
 
-      <h2>Contato</h2>
-      <form v-if="editando" @submit.prevent="salvarContato">
-        <label>Email de contato <input v-model="contato.email" type="email" required /></label>
-        <label>Telefone <input v-model="contato.telefone" type="tel" maxlength="30" /></label>
-        <label>Cidade <input v-model="contato.cidade" required maxlength="120" /></label>
-        <p><button>Salvar</button><button type="button" class="secundario" @click="editando = false">Cancelar</button></p>
-      </form>
-      <template v-else>
-        <dl class="dados">
+      <section class="tp-cartao" aria-labelledby="t-contato">
+        <div class="cabeca">
+          <h2 id="t-contato">Contato</h2>
+          <button v-if="gere && !editando" type="button" class="tp-botao-2 peq" @click="editando = true">Editar</button>
+        </div>
+        <form v-if="editando" class="tp-form coluna" @submit.prevent="salvarContato">
+          <label class="tp-campo">Email de contato <input v-model="contato.email" type="email" required /></label>
+          <label class="tp-campo">Telefone <input v-model="contato.telefone" type="tel" maxlength="30" /></label>
+          <label class="tp-campo">Cidade <input v-model="contato.cidade" required maxlength="120" /></label>
+          <div class="tp-acoes">
+            <button class="tp-botao">Salvar</button>
+            <button type="button" class="tp-botao-2" @click="editando = false">Cancelar</button>
+          </div>
+        </form>
+        <dl v-else class="tp-dados">
           <div><dt>Email</dt><dd>{{ p.email }}</dd></div>
           <div><dt>Telefone</dt><dd>{{ p.telefone || '—' }}</dd></div>
           <div><dt>Cidade</dt><dd>{{ p.dados.cidade ?? '—' }}</dd></div>
         </dl>
-        <p v-if="gere"><button type="button" @click="editando = true">Editar contato</button></p>
-      </template>
-      <p class="legenda">O login continua sendo o email com que a transportadora foi aprovada. Para trocar a senha, use Configurações no menu da sua conta.</p>
-
-      <p class="legenda">Os caminhões e a frota cadastrada ficam em <RouterLink to="/transportadora/transportes" class="underline">Transportes</RouterLink>.</p>
-    </template>
-  </main>
+        <p class="tp-nota">O login continua sendo o email com que a transportadora foi aprovada. Para trocar a senha, use Configurações no menu da conta.</p>
+      </section>
+    </div>
+  </PaginaTransp>
 </template>
 
 <style scoped>
-.legenda {
-  color: var(--color-tinta-2);
-  font-size: 14px;
-}
-.dados {
-  display: grid;
-  gap: 8px;
-}
-.dados div {
-  display: grid;
-  grid-template-columns: 130px 1fr;
-  gap: 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--color-borda);
-}
-.dados dt {
-  color: var(--color-tinta-2);
-}
-.dados dd {
-  margin: 0;
-  word-break: break-word;
-}
-.pagina-simples .secundario {
-  background: var(--color-fundo-3);
-  color: var(--color-tinta);
+.cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 </style>

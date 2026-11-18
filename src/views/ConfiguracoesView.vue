@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { api } from '../api'
+import PaginaTransp from './transportadora/PaginaTransp.vue'
 
 // Configurações de qualquer usuário logado: por enquanto, trocar a senha.
 const f = reactive({ atual: '', nova: '', repetir: '' })
@@ -28,16 +29,17 @@ async function trocar() {
 </script>
 
 <template>
-  <main class="pagina-simples">
-    <h1>Configurações</h1>
-    <h2>Trocar senha</h2>
-    <form @submit.prevent="trocar">
-      <label>Senha atual <input v-model="f.atual" type="password" autocomplete="current-password" required /></label>
-      <label>Senha nova (mínimo 8 caracteres) <input v-model="f.nova" type="password" autocomplete="new-password" minlength="8" required /></label>
-      <label>Repita a senha nova <input v-model="f.repetir" type="password" autocomplete="new-password" minlength="8" required /></label>
-      <p v-if="aviso" role="status">{{ aviso }}</p>
-      <p v-if="erro" role="alert" class="erro">{{ erro }}</p>
-      <button :disabled="enviando">{{ enviando ? 'Trocando…' : 'Trocar senha' }}</button>
-    </form>
-  </main>
+  <PaginaTransp titulo="Configurações" sub="Segurança da sua conta">
+    <section class="tp-cartao" aria-labelledby="t-senha">
+      <h2 id="t-senha">Trocar senha</h2>
+      <form class="tp-form coluna" @submit.prevent="trocar">
+        <label class="tp-campo">Senha atual <input v-model="f.atual" type="password" autocomplete="current-password" required /></label>
+        <label class="tp-campo">Senha nova (mínimo 8 caracteres) <input v-model="f.nova" type="password" autocomplete="new-password" minlength="8" required /></label>
+        <label class="tp-campo">Repita a senha nova <input v-model="f.repetir" type="password" autocomplete="new-password" minlength="8" required /></label>
+        <p v-if="aviso" role="status" class="tp-aviso">{{ aviso }}</p>
+        <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
+        <div><button class="tp-botao" :disabled="enviando">{{ enviando ? 'Trocando…' : 'Trocar senha' }}</button></div>
+      </form>
+    </section>
+  </PaginaTransp>
 </template>

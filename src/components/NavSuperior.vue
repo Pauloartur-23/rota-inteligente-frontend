@@ -148,7 +148,7 @@ onMounted(async () => {
           <p class="truncate border-b border-borda px-4 py-2 text-[13px] text-tinta-2">{{ sessao.usuario.nome }}</p>
           <RouterLink role="menuitem" :to="linkPerfil" class="item-menu">Perfil</RouterLink>
           <RouterLink role="menuitem" to="/configuracoes" class="item-menu">Configurações</RouterLink>
-          <button role="menuitem" type="button" class="item-menu w-full text-left text-perigo" @click="sair">Sair</button>
+          <button role="menuitem" type="button" class="item-menu w-full border-t border-borda text-left" @click="sair">Sair</button>
         </div>
       </div>
     </div>
