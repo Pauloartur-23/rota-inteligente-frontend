@@ -43,6 +43,7 @@ export const router = createRouter({
     { path: '/configuracoes', redirect: '/conta' },
     { path: '/equipe', redirect: '/transportadora/motoristas' },
     { path: '/motorista', name: 'motorista', component: () => import('./views/motorista/MinhaViagemView.vue'), meta: { perfis: ['motorista'] } },
+    { path: '/motorista/rota', name: 'motorista-rota', component: () => import('./views/motorista/RotaMotoristaView.vue'), meta: { perfis: ['motorista'] } },
     { path: '/motorista/viagens', name: 'motorista-viagens', component: () => import('./views/motorista/ViagensMotoristaView.vue'), meta: { perfis: ['motorista'] } },
     { path: '/motorista/viagens/:id', name: 'motorista-carga', component: () => import('./views/motorista/CargaMotoristaView.vue'), meta: { perfis: ['motorista'] } },
     { path: '/motorista/documentos', name: 'motorista-documentos', component: () => import('./views/motorista/DocumentosView.vue'), meta: { perfis: ['motorista'] } },

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import QRCode from 'qrcode'
 import { computed, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { api, type StatusCaminhao } from '../../api'
 import { hora, minutos } from '../../status'
 import PaginaTransp from '../transportadora/PaginaTransp.vue'
@@ -9,8 +10,12 @@ import SeloStatus from '../transportadora/SeloStatus.vue'
 import { useAtualizar } from '../transportadora/atualizar'
 
 // Tela do motorista (pensada para o celular): a hora de sair, o código da guarita, a rota e os avisos.
+export type Fila = { posicao: number; total: number; naFrente: number; naTriagem: number | null; esperandoNaTriagem: number }
 type Viagem = {
+  id: number
   placa: string
+  pedidoCodigo: string | null
+  fila: Fila | null
   status: StatusCaminhao
   statusDesde: string | null
   origem: string
@@ -69,6 +74,24 @@ const agora = computed(() => {
   return null
 })
 
+// Lugar na fila e o que fazer com isso
+const fila = computed(() => {
+  const x = v.value
+  const f = x?.fila
+  if (!x || !f) return null
+  const agoraMs = +new Date(dados.value?.agora ?? Date.now())
+  const saida = x.saidaSugerida ? +new Date(x.saidaSugerida) : null
+  if (f.naTriagem) return { numero: f.naTriagem, de: f.esperandoNaTriagem, onde: 'na fila da triagem', orientacao: f.naTriagem === 1 ? 'Você é o próximo a ser chamado.' : `Aguarde: ${f.naTriagem - 1} caminhões vão antes de você.`, acao: 'aguarde' }
+  if (x.status === 'chamado') return { numero: f.posicao, de: f.total, onde: 'na fila do terminal', orientacao: 'Você foi chamado: siga para o terminal.', acao: 'va' }
+  if (x.status === 'liberado' && saida) {
+    const min = Math.round((saida - agoraMs) / 60_000)
+    return min > 15
+      ? { numero: f.posicao, de: f.total, onde: 'na fila do terminal', orientacao: `Pode esperar onde está: saia às ${hora(x.saidaSugerida)} (daqui a ${minutos(min)}).`, acao: 'espere' }
+      : { numero: f.posicao, de: f.total, onde: 'na fila do terminal', orientacao: min > 0 ? `Prepare-se: saia em ${min} min.` : 'Está na hora: saia agora.', acao: 'va' }
+  }
+  return { numero: f.posicao, de: f.total, onde: 'na fila do terminal', orientacao: `${f.naFrente} caminhões descarregam antes de você.`, acao: 'siga' }
+})
+
 // QR code do código da guarita
 const qr = ref('')
 watch(
@@ -108,6 +131,14 @@ const etapas = computed(() => {
         <span v-if="v.terminal.pausaAte">Previsão de retomada às {{ hora(v.terminal.pausaAte) }}.</span>
       </p>
 
+      <section v-if="fila" class="fila" aria-live="polite" aria-labelledby="t-fila">
+        <div class="lugar">
+          <span class="num tp-num">{{ fila.numero }}º</span>
+          <span id="t-fila" class="de">{{ fila.onde }}<br />de {{ fila.de }} caminhões</span>
+        </div>
+        <p class="orientacao" :class="fila.acao">{{ fila.orientacao }}</p>
+      </section>
+
       <section v-if="agora" class="hero" aria-live="polite">
         <SeloStatus :status="v.status" class="selo" />
         <h2>{{ agora.titulo }}</h2>
@@ -121,17 +152,25 @@ const etapas = computed(() => {
 
       <div class="tp-grade g2">
         <section class="tp-cartao guarita" aria-labelledby="t-guarita">
-          <h2 id="t-guarita">Código da guarita</h2>
+          <h2 id="t-guarita">Seu código da guarita</h2>
           <template v-if="v.codigoAcesso">
             <img :src="qr" :alt="`QR code do código ${v.codigoAcesso}`" width="200" height="200" />
             <p class="codigo tp-mono">{{ v.codigoAcesso }}</p>
-            <p class="tp-nota">Mostre este código na entrada do terminal.</p>
+            <dl class="dono">
+              <div><dt>Motorista</dt><dd>{{ dados?.eu.nome }}</dd></div>
+              <div><dt>Caminhão</dt><dd class="tp-mono">{{ v.placa }}</dd></div>
+              <div v-if="v.pedidoCodigo"><dt>Pedido</dt><dd class="tp-mono">{{ v.pedidoCodigo }}</dd></div>
+            </dl>
+            <p class="tp-nota">Mostre na triagem e na entrada do terminal. Este código é só seu e só desta viagem: na leitura aparecem o seu nome e a placa. Na próxima viagem ele muda.</p>
           </template>
           <p v-else class="tp-nota">Sem código: o caminhão ainda não tem cota válida hoje.</p>
         </section>
 
         <section class="tp-cartao" aria-labelledby="t-rota">
-          <h2 id="t-rota">Rota</h2>
+          <div class="cabeca">
+            <h2 id="t-rota">Rota</h2>
+            <RouterLink v-if="v.rota" to="/motorista/rota" class="tp-botao peq">Abrir no mapa</RouterLink>
+          </div>
           <RotaMini v-if="v.rota" :polyline="v.rota.polyline" :trechos="v.rota.trechos" :posicao="v.rota.posicao" />
           <p v-else class="tp-nota">A rota ainda não foi calculada.</p>
           <p class="tp-nota">
@@ -159,7 +198,8 @@ const etapas = computed(() => {
 
         <section class="tp-cartao" aria-labelledby="t-avisos">
           <h2 id="t-avisos">Avisos da viagem</h2>
-          <p v-if="!dados?.avisos.length" class="tp-nota">Nenhum aviso hoje.</p>
+          <p class="tp-nota">O que mudou na sua viagem hoje: terminal pausado ou de volta, horário de saída recalculado e vaga perdida. Quando aparecer um aviso, confira o horário acima antes de sair.</p>
+          <p v-if="!dados?.avisos.length" class="tp-nota"><strong>Nenhum aviso até agora.</strong></p>
           <ul v-else class="tp-lista">
             <li v-for="a in dados.avisos" :key="a.id"><strong class="tp-num">{{ hora(a.hora) }}</strong> {{ a.descricao }}</li>
           </ul>
@@ -171,6 +211,82 @@ const etapas = computed(() => {
 </template>
 
 <style scoped>
+.fila {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 20px 24px;
+  border: 2px solid var(--color-tinta);
+  border-radius: 16px;
+  background: var(--color-fundo);
+}
+.lugar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lugar .num {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.lugar .de {
+  color: var(--color-tinta-2);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.orientacao {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--color-fundo-2);
+  font-size: 16px;
+  font-weight: 600;
+}
+.orientacao.va {
+  background: var(--color-tinta);
+  color: #fff;
+}
+@media (max-width: 560px) {
+  .fila {
+    grid-template-columns: 1fr;
+  }
+}
+.dono {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-fundo-2);
+  text-align: left;
+}
+.dono div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dono dt {
+  color: var(--color-tinta-2);
+}
+.dono dd {
+  margin: 0;
+  font-weight: 600;
+}
+.cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cabeca h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
 .hero {
   display: grid;
   gap: 8px;

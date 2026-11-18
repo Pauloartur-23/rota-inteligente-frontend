@@ -56,9 +56,9 @@ const LINKS: Record<string, { para: string; rotulo: string; icone: string }[]> =
   operador: [{ para: '/operador', rotulo: 'Painel', icone: I.inicio }, ...TRANSPORTADORA.slice(1)],
   motorista: [
     { para: '/motorista', rotulo: 'Hoje', icone: I.inicio },
+    { para: '/motorista/rota', rotulo: 'Rota', icone: I.mapa },
     { para: '/motorista/viagens', rotulo: 'Viagens', icone: I.caminhao },
     { para: '/motorista/documentos', rotulo: 'Documentos', icone: I.pedido },
-    { para: '/mapa', rotulo: 'Mapa', icone: I.mapa },
   ],
 }
 const links = computed(() => LINKS[sessao.usuario?.perfil ?? ''] ?? null)
