@@ -7,7 +7,7 @@ export type Usuario = { id: number; nome: string; email: string; perfil: Perfil;
 
 /** Página inicial de cada perfil depois do login. */
 export const inicioDo = (p: Perfil) =>
-  ({ admin: '/porto', terminal: '/terminal', transportadora: '/transportadora', operador: '/operador', motorista: '/motorista' } as Record<string, string>)[p] ?? '/conta'
+  ({ admin: '/porto', terminal: '/terminal', triagem: '/triagem', cliente: '/cliente', transportadora: '/transportadora', operador: '/operador', motorista: '/motorista' } as Record<string, string>)[p] ?? '/conta'
 
 /** Transportadora faz tudo na área dela; o operador vê e atribui motoristas, sem cadastrar nem apagar. */
 export const podeGerir = (u: Usuario | null) => u?.perfil === 'transportadora'

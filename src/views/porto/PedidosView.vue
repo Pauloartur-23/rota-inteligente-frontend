@@ -91,6 +91,7 @@ function porTransportadora(cams: CaminhaoDoPedido[]) {
           <div>
             <p class="font-medium">{{ ped.empresa }}</p>
             <p class="text-[13px] text-tinta-3">{{ ped.tipo }}</p>
+            <p v-if="ped.codigo" class="font-mono text-[12px] text-tinta-2" title="Código para o cliente acompanhar em /cliente">{{ ped.codigo }}</p>
           </div>
 
           <div>

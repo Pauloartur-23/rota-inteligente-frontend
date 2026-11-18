@@ -313,7 +313,7 @@ const primeiroNome = computed(() => (sessao.usuario?.nome ?? '').split(' ')[0])
 
     <Janela v-model="abrindo" titulo="Abrir pedido" sub="Digite o código que o cliente passou. O pedido passa a ser desta transportadora.">
       <form class="tp-form coluna" @submit.prevent="abrirPedido">
-        <label class="tp-campo">Código do pedido <input v-model="codigo" required maxlength="30" autocapitalize="characters" placeholder="Ex.: PED-SOJA-01" class="tp-mono" /></label>
+        <label class="tp-campo">Código do pedido <input v-model="codigo" required maxlength="30" autocapitalize="characters" placeholder="Ex.: PED-4K7M2" class="tp-mono" /></label>
         <p v-if="falhaAbrir" role="alert" class="tp-erro">{{ falhaAbrir }}</p>
         <div><button class="tp-botao">Abrir e dividir a carga</button></div>
       </form>

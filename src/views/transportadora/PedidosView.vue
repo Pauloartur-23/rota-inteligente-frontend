@@ -78,7 +78,7 @@ async function abrir() {
 
     <Janela v-model="abrindo" titulo="Abrir pedido" sub="Digite o código que o cliente passou. O pedido passa a ser desta transportadora.">
       <form class="tp-form coluna" @submit.prevent="abrir">
-        <label class="tp-campo">Código do pedido <input v-model="codigo" required maxlength="30" autocapitalize="characters" placeholder="Ex.: PED-SOJA-01" class="tp-mono" /></label>
+        <label class="tp-campo">Código do pedido <input v-model="codigo" required maxlength="30" autocapitalize="characters" placeholder="Ex.: PED-4K7M2" class="tp-mono" /></label>
         <p v-if="falha" role="alert" class="tp-erro">{{ falha }}</p>
         <div><button class="tp-botao" :disabled="ocupado">{{ ocupado ? 'Abrindo…' : 'Abrir pedido' }}</button></div>
       </form>

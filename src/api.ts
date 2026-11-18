@@ -6,6 +6,8 @@ export type StatusCaminhao =
   | 'a_caminho'
   | 'atrasado'
   | 'no_patio'
+  | 'em_triagem'
+  | 'triado'
   | 'chamado'
   | 'descarregando'
   | 'retornando'
@@ -23,6 +25,8 @@ export type Caminhao = {
   empresaId: number
   transportadoraId: number | null
   terminalId: number
+  triagemId: number | null
+  vagaTriagem: number | null
   navioId: number | null
   origemNome: string
   status: StatusCaminhao
@@ -67,7 +71,18 @@ export type Terminal = {
   caminhoTriagem: LngLat[]
 }
 
-export type Triagem = { id: number; nome: string; endereco: string; lat: number; lng: number; raioKm: number; vagasPatio: number }
+export type EstadoVaga = 'disponivel' | 'pausada' | 'indisponivel'
+export type Triagem = {
+  id: number
+  nome: string
+  endereco: string
+  lat: number
+  lng: number
+  raioKm: number
+  vagasPatio: number
+  atendimentosSimultaneos: number
+  vagas: EstadoVaga[]
+}
 export type Ponto = { nome: string; lat: number; lng: number }
 
 export type Navio = {
@@ -99,10 +114,11 @@ export type EstadoMapa = {
   semSistema: { saida: string; fila: number[] }
 }
 
-type CamposDinamicos = 'id' | 'status' | 'statusDesde' | 'lat' | 'lng' | 'heading' | 'progresso' | 'horaSaidaReal' | 'horaChegadaPatio' | 'esperaPatioMin'
+type CamposDinamicos = 'id' | 'status' | 'statusDesde' | 'lat' | 'lng' | 'heading' | 'progresso' | 'horaSaidaReal' | 'horaChegadaPatio' | 'esperaPatioMin' | 'vagaTriagem'
 export type AtualizacaoEstado = {
   agora: string
   terminais: Pick<Terminal, 'id' | 'status' | 'motivoPausa' | 'pausaAte'>[]
+  triagens: Pick<Triagem, 'id' | 'vagas'>[]
   caminhoes: Pick<Caminhao, CamposDinamicos>[]
   rotasMudaram: boolean
 }
@@ -141,6 +157,17 @@ export type Transportadora = {
 }
 
 /** Uma viagem do pedido; `atual` = é a viagem que o caminhão está fazendo agora (o status ao vivo vale). */
+/** GET /api/pedidos/:codigo: o pedido do cliente e as viagens (cotas) dos caminhões dele. */
+export type PedidoCliente = {
+  codigo: string
+  empresa: string
+  terminal: string
+  navio: { nome: string; produto: string; tipoOperacao: 'exportacao' | 'importacao'; status: string; previsaoAtracacao: string }
+  toneladasNoNavio: number
+  toneladasFeitas: number
+  viagens: { caminhaoId: number; placa: string; janelaInicio: string; janelaFim: string; status: 'atribuida' | 'usada' | 'expirada' }[]
+}
+
 export type CaminhaoDoPedido = { id: number; placa: string; status: StatusCaminhao; transportadoraId: number | null; atual: boolean }
 export type Painel = {
   terminais: {
@@ -167,7 +194,7 @@ export type Painel = {
     previsaoAtracacao: string
     toneladasTotais: number
     toneladasFeitas: number
-    pedidos: { empresaId: number; empresa: string; tipo: string; toneladasNoNavio: number; toneladasFeitas: number; caminhoes: CaminhaoDoPedido[] }[]
+    pedidos: { empresaId: number; codigo: string | null; empresa: string; tipo: string; toneladasNoNavio: number; toneladasFeitas: number; caminhoes: CaminhaoDoPedido[] }[]
   }[]
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Barra superior no estilo da Uber: marca, abas com ícone e sublinhado, e à direita atividade + conta.
-// Logado como transportadora, operador ou motorista, as abas viram as páginas do perfil; senão Mapa, Porto e Terminal.
+// Logado como transportadora, operador ou motorista, as abas viram as páginas do perfil.
+// Nas páginas de uma conta (meta.conta: triagem, cliente) a barra mostra só as abas dela (ABAS_DA_CONTA); senão Mapa e as áreas.
 import gsap from 'gsap'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -12,25 +13,32 @@ sessao.carregar()
 
 const PERFIS = [
   { rotulo: 'Motorista', icone: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0' },
-  { rotulo: 'Cliente', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' },
   { rotulo: 'Transportadora', icone: 'M2 7h11v9H2zM13 10h4.5l3.5 3.5V16h-8M6 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01' },
 ]
+const ABAS_DA_CONTA: Record<string, { to: string; rotulo: string; icone: string }[]> = {
+  triagem: [
+    { to: '/triagem', rotulo: 'Triagem', icone: 'M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4' },
+    { to: '/triagem/vagas', rotulo: 'Vagas', icone: 'M3 5h8v14H3zM13 5h8v14h-8' },
+  ],
+  cliente: [{ to: '/cliente', rotulo: 'Cliente', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' }],
+}
 const AREAS = [
   { to: '/porto', rotulo: 'Porto', icone: 'M12 4v16M8 7h8M12 4a2 2 0 1 0 0-.01M5 13a7 7 0 0 0 14 0' },
   { to: '/terminal', rotulo: 'Terminal', icone: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6M2 20h20' },
+  { to: '/triagem', rotulo: 'Triagem', icone: 'M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4' },
+  { to: '/cliente', rotulo: 'Cliente', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' },
 ]
 
 const I = {
   inicio: 'M3 11l9-7 9 7v9h-6v-6H9v6H3z',
   mapa: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
   navio: 'M3 15l2 5h14l2-5zM6 15V9h12v6M12 4v5',
-  motorista: PERFIS[0].icone,
+  motorista: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0',
   operador: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0M17 4l3 3',
-  caminhao: PERFIS[2].icone,
+  caminhao: 'M2 7h11v9H2zM13 10h4.5l3.5 3.5V16h-8M6 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01',
   agenda: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   pedido: 'M5 3h14v18H5zM9 7h6M9 11h6M9 15h4',
-  relatorio: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6',
-  cliente: PERFIS[1].icone,
+  cliente: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16',
 }
 const TRANSPORTADORA = [
     { para: '/transportadora', rotulo: 'Início', icone: I.inicio },
@@ -131,6 +139,12 @@ onMounted(async () => {
         <RouterLink v-for="l in links" :key="l.para" :to="l.para" class="aba" exact-active-class="ativa">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="l.icone" /></svg>
           {{ l.rotulo }}
+        </RouterLink>
+      </template>
+      <template v-else-if="ABAS_DA_CONTA[rota.meta.conta as string]">
+        <RouterLink v-for="a in ABAS_DA_CONTA[rota.meta.conta as string]" :key="a.to" :to="a.to" class="aba" exact-active-class="ativa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="a.icone" /></svg>
+          {{ a.rotulo }}
         </RouterLink>
       </template>
       <template v-else>
