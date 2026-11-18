@@ -58,6 +58,23 @@ const menuAberto = ref(false)
 const conta = ref<HTMLElement>()
 const PERFIL: Record<string, string> = { transportadora: '/transportadora/perfil', operador: '/transportadora/perfil', motorista: '/motorista/perfil' }
 const linkPerfil = computed(() => PERFIL[sessao.usuario?.perfil ?? ''] ?? '/conta')
+const iniciais = computed(() =>
+  (sessao.usuario?.nome ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join(''),
+)
+const ROTULO_PERFIL: Record<string, string> = {
+  admin: 'Porto (admin)',
+  cliente: 'Cliente',
+  transportadora: 'Transportadora',
+  terminal: 'Terminal',
+  triagem: 'Pátio de triagem',
+  operador: 'Operador',
+  motorista: 'Motorista',
+}
 const comAvisos = computed(() => sessao.usuario?.perfil === 'transportadora' || sessao.usuario?.perfil === 'operador')
 const router = useRouter()
 async function sair() {
@@ -158,27 +175,41 @@ onMounted(async () => {
       <div v-else ref="conta" class="relative" @keydown.esc="menuAberto = false">
         <button
           type="button"
-          class="flex items-center gap-2 text-tinta"
+          class="conta-botao"
           aria-haspopup="menu"
           :aria-expanded="menuAberto"
           :aria-label="`Menu da conta (${sessao.usuario.nome})`"
           @click="menuAberto = !menuAberto"
         >
-          <span class="grid size-10 place-items-center rounded-full bg-tinta text-white">
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
-              <path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20a7 7 0 0 1 14 0" stroke-linecap="round" />
-            </svg>
-          </span>
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" :class="menuAberto ? 'rotate-180' : ''">
+          <span class="avatar">{{ iniciais }}</span>
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" class="seta" :class="{ virada: menuAberto }">
             <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
           </svg>
         </button>
-        <div v-if="menuAberto" role="menu" class="cartao-flutuante absolute top-12 right-0 z-30 w-56 overflow-hidden py-1">
-          <p class="truncate border-b border-borda px-4 py-2 text-[13px] text-tinta-2">{{ sessao.usuario.nome }}</p>
-          <RouterLink role="menuitem" :to="linkPerfil" class="item-menu">Perfil</RouterLink>
-          <RouterLink role="menuitem" to="/configuracoes" class="item-menu">Configurações</RouterLink>
-          <button role="menuitem" type="button" class="item-menu w-full border-t border-borda text-left" @click="sair">Sair</button>
-        </div>
+        <Transition name="menu">
+          <div v-if="menuAberto" role="menu" class="menu-conta">
+            <div class="topo-menu">
+              <span class="avatar grande" aria-hidden="true">{{ iniciais }}</span>
+              <div class="quem">
+                <strong>{{ sessao.usuario.nome }}</strong>
+                <span>{{ ROTULO_PERFIL[sessao.usuario.perfil] ?? sessao.usuario.perfil }}<template v-if="sessao.usuario.organizacao && sessao.usuario.organizacao.nome !== sessao.usuario.nome"> · {{ sessao.usuario.organizacao.nome }}</template></span>
+              </div>
+            </div>
+            <RouterLink role="menuitem" :to="linkPerfil" class="item-menu">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20a7 7 0 0 1 14 0" /></svg>
+              Perfil
+            </RouterLink>
+            <RouterLink role="menuitem" to="/configuracoes" class="item-menu">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>
+              Configurações
+            </RouterLink>
+            <div class="divisor" role="separator" />
+            <button role="menuitem" type="button" class="item-menu" @click="sair">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></svg>
+              Sair
+            </button>
+          </div>
+        </Transition>
       </div>
     </div>
   </header>
@@ -204,14 +235,118 @@ nav {
 nav::-webkit-scrollbar {
   display: none;
 }
+.conta-botao {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 3px;
+  border-radius: 999px;
+  color: var(--color-tinta);
+  transition: background-color 0.15s;
+}
+.conta-botao:hover,
+.conta-botao[aria-expanded='true'] {
+  background: var(--color-fundo-2);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #2b2b2b 0%, #0d0d0d 100%);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.avatar.grande {
+  width: 48px;
+  height: 48px;
+  font-size: 17px;
+}
+.seta {
+  transition: transform 0.2s ease;
+}
+.seta.virada {
+  transform: rotate(180deg);
+}
+.menu-conta {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  width: 280px;
+  padding: 8px;
+  border: 1px solid var(--color-borda);
+  border-radius: 20px;
+  background: var(--color-fundo);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.14);
+  transform-origin: top right;
+}
+.topo-menu {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--color-fundo-2);
+}
+.quem {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.quem strong,
+.quem span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quem span {
+  color: var(--color-tinta-2);
+  font-size: 13px;
+}
 .item-menu {
-  display: block;
-  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 12px;
+  color: var(--color-tinta);
   font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  transition: background-color 0.15s;
+}
+.item-menu svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .item-menu:hover,
 .item-menu:focus-visible {
   background: var(--color-fundo-2);
+  outline: none;
+}
+.divisor {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--color-borda);
+}
+.menu-enter-active,
+.menu-leave-active {
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.menu-enter-from,
+.menu-leave-to {
+  opacity: 0;
+  transform: scale(0.96) translateY(-4px);
 }
 .aba svg {
   width: 18px;

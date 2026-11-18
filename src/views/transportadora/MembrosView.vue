@@ -325,11 +325,11 @@ const iniciais = (n: string) => n.split(' ').filter(Boolean).slice(0, 2).map((p)
     <Janela v-model="importando" :titulo="`Importar ${titulo.toLowerCase()}`" sub="Planilha em Excel (.xlsx) ou CSV, uma pessoa por linha. Cada um recebe o acesso por email.">
       <ol class="passos">
         <li>
-          <strong>Baixe o modelo</strong> e preencha. Colunas: {{ COLUNAS[perfil].map((c) => c.titulo).join(', ') }}.
+          <p><strong>Baixe o modelo</strong> e preencha. Colunas: {{ COLUNAS[perfil].map((c) => c.titulo).join(', ') }}.</p>
           <button type="button" class="tp-link" @click="baixarModelo(perfil)">Baixar modelo</button>
         </li>
         <li>
-          <strong>Escolha o arquivo</strong>
+          <p><strong>Escolha o arquivo</strong></p>
           <label class="arquivo">
             <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" @change="escolher" />
             <span class="tp-botao peq">Escolher arquivo</span>
@@ -483,6 +483,9 @@ const iniciais = (n: string) => n.split(' ').filter(Boolean).slice(0, 2).map((p)
   display: grid;
   gap: 8px;
   justify-items: start;
+}
+.passos p {
+  margin: 0;
 }
 .arquivo {
   display: flex;

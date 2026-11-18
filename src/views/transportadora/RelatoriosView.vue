@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { api, type Membro, type Viagem, type Viagens } from '../../api'
 import { hora, minutos } from '../../status'
 import { useSessao } from '../../stores/sessao'
+import GraficoRosca from './GraficoRosca.vue'
 import PaginaTransp from './PaginaTransp.vue'
 import { useAtualizar } from './atualizar'
 
@@ -50,6 +51,16 @@ const porCliente = computed(() => agrupar((x) => x.cliente).sort((a, b) => b.via
 const porMotorista = computed(() =>
   agrupar((x) => (x.motoristaId ? x.motorista : 'Sem motorista atribuído')).sort((a, b) => (a.nome.startsWith('Sem') ? 1 : b.nome.startsWith('Sem') ? -1 : b.viagens - a.viagens)),
 )
+const situacao = computed(() => [
+  { rotulo: 'Concluídas', valor: v.value.filter((x) => x.status === 'concluido').length },
+  { rotulo: 'Em andamento', valor: v.value.filter((x) => !['concluido', 'na_fila_empresa', 'perdeu_vaga'].includes(x.status)).length },
+  { rotulo: 'Sem cota', valor: v.value.filter((x) => x.status === 'na_fila_empresa').length },
+  { rotulo: 'Perderam a vaga', valor: v.value.filter((x) => x.status === 'perdeu_vaga').length },
+])
+const comMotorista = computed(() => [
+  { rotulo: 'Com motorista', valor: v.value.filter((x) => x.motoristaId).length },
+  { rotulo: 'Sem motorista', valor: v.value.filter((x) => !x.motoristaId).length },
+])
 const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 const imprimir = () => window.print()
 </script>
@@ -67,6 +78,17 @@ const imprimir = () => window.print()
     <dl class="tp-grade metricas">
       <div v-for="r in resumo" :key="r.rotulo" class="tp-metrica"><dt>{{ r.rotulo }}</dt><dd class="valor">{{ carregando ? '…' : r.valor }}</dd></div>
     </dl>
+
+    <div class="tp-grade g2">
+      <figure class="tp-cartao">
+        <figcaption><h3>Situação das viagens</h3></figcaption>
+        <GraficoRosca :partes="situacao" centro="viagens" />
+      </figure>
+      <figure class="tp-cartao">
+        <figcaption><h3>Motorista atribuído</h3></figcaption>
+        <GraficoRosca :partes="comMotorista" centro="viagens" />
+      </figure>
+    </div>
 
     <div class="tp-grade g2">
       <section class="tp-secao" aria-labelledby="t-cli">

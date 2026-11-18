@@ -543,3 +543,12 @@ div.tp-vazio p {
 .tp-dialogo .tp-form.coluna {
   max-width: none;
 }
+
+figure.tp-cartao {
+  margin: 0;
+}
+.tp-cartao h3 small {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 400;
+}

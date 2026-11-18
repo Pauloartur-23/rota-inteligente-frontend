@@ -4,6 +4,8 @@ import { RouterLink } from 'vue-router'
 import { type AlertaTransp, api, type Membro, type Viagem, type Viagens } from '../../api'
 import { ETAPAS, hora } from '../../status'
 import { useSessao } from '../../stores/sessao'
+import GraficoColunas from './GraficoColunas.vue'
+import GraficoRosca from './GraficoRosca.vue'
 import PaginaTransp from './PaginaTransp.vue'
 import { useAtualizar } from './atualizar'
 
@@ -53,24 +55,30 @@ const graficos = computed<{ titulo: string; barras: Barra[] }[]>(() => {
   for (const x of v.value) porCliente.set(x.cliente, (porCliente.get(x.cliente) ?? 0) + 1)
   return [
     { titulo: 'Viagens por etapa', barras: ETAPAS.map((e) => ({ rotulo: e.rotulo, valor: conta((x) => etapaDe(x) === e.id) })) },
-    {
-      titulo: 'Pontualidade',
-      barras: [
-        { rotulo: 'No horário', valor: conta(pontual) },
-        { rotulo: 'Fora da janela', valor: conta((x) => !!x.chegadaPatio && !pontual(x)) },
-        { rotulo: 'Perdeu a vaga', valor: conta((x) => x.status === 'perdeu_vaga') },
-        { rotulo: 'Ainda não chegou', valor: conta((x) => !x.chegadaPatio && x.status !== 'perdeu_vaga') },
-      ],
-    },
-    {
-      titulo: 'Exportação e importação',
-      barras: [
-        { rotulo: 'Exportação', valor: conta((x) => x.navio?.tipoOperacao === 'exportacao') },
-        { rotulo: 'Importação', valor: conta((x) => x.navio?.tipoOperacao === 'importacao') },
-      ],
-    },
     { titulo: 'Viagens por cliente', barras: [...porCliente].sort((a, b) => b[1] - a[1]).map(([rotulo, valor]) => ({ rotulo, valor })) },
   ]
+})
+// Roscas: pontualidade e tipo de operação
+const pontualidade = computed(() => [
+  { rotulo: 'No horário', valor: conta(pontual) },
+  { rotulo: 'Fora da janela', valor: conta((x) => !!x.chegadaPatio && !pontual(x)) },
+  { rotulo: 'Perdeu a vaga', valor: conta((x) => x.status === 'perdeu_vaga') },
+  { rotulo: 'Ainda não chegou', valor: conta((x) => !x.chegadaPatio && x.status !== 'perdeu_vaga') },
+])
+const operacoes = computed(() => [
+  { rotulo: 'Exportação', valor: conta((x) => x.navio?.tipoOperacao === 'exportacao') },
+  { rotulo: 'Importação', valor: conta((x) => x.navio?.tipoOperacao === 'importacao') },
+])
+// Colunas: saídas sugeridas por hora do dia, com a hora atual da operação em preto
+const porHora = computed(() => {
+  const m = new Map<number, number>()
+  for (const x of v.value) if (x.saidaSugerida) m.set(new Date(x.saidaSugerida).getHours(), (m.get(new Date(x.saidaSugerida).getHours()) ?? 0) + 1)
+  if (!m.size) return []
+  const hs = [...m.keys()]
+  const agoraH = dados.value.agora ? new Date(dados.value.agora).getHours() : -1
+  const cols = []
+  for (let h = Math.min(...hs); h <= Math.max(...hs); h++) cols.push({ rotulo: `${String(h).padStart(2, '0')}h`, valor: m.get(h) ?? 0, atual: h === agoraH })
+  return cols
 })
 const largura = (b: Barra, barras: Barra[]) => `${(b.valor / Math.max(1, ...barras.map((x) => x.valor))) * 100}%`
 </script>
@@ -127,6 +135,22 @@ const largura = (b: Barra, barras: Barra[]) => `${(b.valor / Math.max(1, ...barr
         </ul>
       </section>
     </div>
+
+    <div class="tp-grade g2">
+      <figure class="tp-cartao">
+        <figcaption><h3>Pontualidade <small class="tp-fraco">chegada ao pátio até o fim da janela</small></h3></figcaption>
+        <GraficoRosca :partes="pontualidade" centro="viagens" />
+      </figure>
+      <figure class="tp-cartao">
+        <figcaption><h3>Exportação e importação</h3></figcaption>
+        <GraficoRosca :partes="operacoes" centro="viagens" />
+      </figure>
+    </div>
+
+    <figure v-if="porHora.length" class="tp-cartao">
+      <figcaption><h3>Saídas por hora <small class="tp-fraco">a coluna preta é a hora atual da operação</small></h3></figcaption>
+      <GraficoColunas :colunas="porHora" />
+    </figure>
 
     <div class="tp-grade g2">
       <figure v-for="g in graficos" :key="g.titulo" class="tp-cartao">
