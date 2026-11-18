@@ -140,6 +140,10 @@ export type Viagem = {
   status: StatusCaminhao
   statusDesde: string | null
   cliente: string
+  clienteId: number
+  clienteTipo: string
+  clienteCidade: string
+  capacidadeToneladas: number
   origem: string
   navio: { id: number; nome: string; tipoOperacao: 'exportacao' | 'importacao'; produto: string } | null
   toneladas: number

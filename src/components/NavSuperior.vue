@@ -23,11 +23,15 @@ const I = {
   navio: 'M3 15l2 5h14l2-5zM6 15V9h12v6M12 4v5',
   motorista: PERFIS[0].icone,
   operador: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0M17 4l3 3',
+  caminhao: PERFIS[2].icone,
+  cliente: PERFIS[1].icone,
 }
 const TRANSPORTADORA = [
     { para: '/transportadora', rotulo: 'Início', icone: I.inicio },
     { para: '/transportadora/viagens', rotulo: 'Importações e exportações', icone: I.navio },
     { para: '/mapa', rotulo: 'Mapa', icone: I.mapa },
+    { para: '/transportadora/transportes', rotulo: 'Transportes', icone: I.caminhao },
+    { para: '/transportadora/clientes', rotulo: 'Clientes', icone: I.cliente },
     { para: '/transportadora/motoristas', rotulo: 'Motoristas', icone: I.motorista },
     { para: '/transportadora/operadores', rotulo: 'Operadores', icone: I.operador },
 ]

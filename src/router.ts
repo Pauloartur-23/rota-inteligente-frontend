@@ -18,6 +18,8 @@ export const router = createRouter({
       { path: 'viagens', name: 'transp-viagens', component: () => import('./views/transportadora/ViagensView.vue') },
       { path: 'motoristas', name: 'transp-motoristas', component: () => import('./views/transportadora/MembrosView.vue'), props: { perfil: 'motorista' } },
       { path: 'operadores', name: 'transp-operadores', component: () => import('./views/transportadora/MembrosView.vue'), props: { perfil: 'operador' } },
+      { path: 'transportes', name: 'transp-transportes', component: () => import('./views/transportadora/TransportesView.vue') },
+      { path: 'clientes', name: 'transp-clientes', component: () => import('./views/transportadora/ClientesView.vue') },
       { path: 'perfil', name: 'transp-perfil', component: () => import('./views/transportadora/PerfilView.vue') },
     ].map((r) => ({ ...r, path: `/transportadora${r.path && '/' + r.path}`, meta: { perfis: ['transportadora', 'operador'] } })),
   ],

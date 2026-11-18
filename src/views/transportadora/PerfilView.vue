@@ -1,26 +1,19 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { api, type Veiculo } from '../../api'
+import { RouterLink } from 'vue-router'
+import { api } from '../../api'
 import { podeGerir, useSessao } from '../../stores/sessao'
 import { useAtualizar } from './atualizar'
 
-// Perfil da transportadora: dados aprovados pelo porto, contato editável e frota.
+// Perfil da transportadora: dados aprovados pelo porto e contato editável. A frota fica em Transportes.
 type Perfil = { nome: string; documento: string; email: string; telefone: string; dados: { rntrc?: string; cidade?: string }; criadoEm: string }
-const { dados, erro, atualizar } = useAtualizar(
-  async () => {
-    const [perfil, frota] = await Promise.all([api.get<Perfil>('/transportadora/perfil'), api.get<Veiculo[]>('/transportadora/frota')])
-    return { perfil, frota }
-  },
-  { perfil: null as Perfil | null, frota: [] as Veiculo[] },
-)
+const { dados: p, erro, atualizar } = useAtualizar(() => api.get<Perfil | null>('/transportadora/perfil'), null)
 const sessao = useSessao()
 const gere = computed(() => podeGerir(sessao.usuario))
-const p = computed(() => dados.value.perfil)
 
 const editando = ref(false)
 const contato = reactive({ email: '', telefone: '', cidade: '' })
 watch(p, (v) => v && !editando.value && Object.assign(contato, { email: v.email, telefone: v.telefone, cidade: v.dados.cidade ?? '' }), { immediate: true })
-const veiculo = reactive({ placa: '', tipo: 'Carreta graneleira', capacidadeToneladas: 37 })
 const msg = ref('')
 const falha = ref('')
 
@@ -39,13 +32,6 @@ const salvarContato = () =>
     await api.patch('/transportadora/perfil', contato)
     editando.value = false
   }, 'Contato atualizado.')
-const addVeiculo = () =>
-  acao(async () => {
-    await api.post('/transportadora/frota', veiculo)
-    veiculo.placa = ''
-  }, 'Veículo cadastrado.')
-const apagarVeiculo = (v: Veiculo) => confirm(`Apagar o veículo ${v.placa}?`) && acao(() => api.del(`/transportadora/frota/${v.id}`), `Veículo ${v.placa} apagado.`)
-const capacidadeTotal = computed(() => dados.value.frota.reduce((s, v) => s + v.capacidadeToneladas, 0))
 </script>
 
 <template>
@@ -81,36 +67,7 @@ const capacidadeTotal = computed(() => dados.value.frota.reduce((s, v) => s + v.
       </template>
       <p class="legenda">O login continua sendo o email com que a transportadora foi aprovada. Para trocar a senha, use Configurações no menu da sua conta.</p>
 
-      <h2>Frota ({{ dados.frota.length }} veículos · {{ capacidadeTotal.toLocaleString('pt-BR') }} t)</h2>
-      <p class="legenda">Por enquanto a frota fica só cadastrada: a simulação do dia ainda usa os caminhões de demonstração.</p>
-      <p v-if="!dados.frota.length">Nenhum veículo cadastrado.</p>
-      <table v-else>
-        <thead>
-          <tr><th>Placa</th><th>Tipo</th><th>Capacidade</th><th v-if="gere"><span class="sr-only">Ações</span></th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="v in dados.frota" :key="v.id">
-            <td class="num">{{ v.placa }}</td>
-            <td>{{ v.tipo }}</td>
-            <td class="num">{{ v.capacidadeToneladas }} t</td>
-            <td v-if="gere"><button type="button" class="apagar" :aria-label="`Apagar o veículo ${v.placa}`" @click="apagarVeiculo(v)">Apagar</button></td>
-          </tr>
-        </tbody>
-      </table>
-      <form v-if="gere" class="frota" @submit.prevent="addVeiculo">
-        <label>Placa <input v-model="veiculo.placa" required placeholder="ABC1D23" maxlength="8" autocapitalize="characters" /></label>
-        <label>
-          Tipo
-          <select v-model="veiculo.tipo">
-            <option>Carreta graneleira</option>
-            <option>Bitrem graneleiro</option>
-            <option>Rodotrem</option>
-            <option>Caminhão truck</option>
-          </select>
-        </label>
-        <label>Capacidade (t) <input v-model.number="veiculo.capacidadeToneladas" type="number" min="1" max="100" step="0.5" required /></label>
-        <button>Cadastrar veículo</button>
-      </form>
+      <p class="legenda">Os caminhões e a frota cadastrada ficam em <RouterLink to="/transportadora/transportes" class="underline">Transportes</RouterLink>.</p>
     </template>
   </main>
 </template>
@@ -141,14 +98,5 @@ const capacidadeTotal = computed(() => dados.value.frota.reduce((s, v) => s + v.
 .pagina-simples .secundario {
   background: var(--color-fundo-3);
   color: var(--color-tinta);
-}
-.pagina-simples .apagar {
-  height: 32px;
-  background: var(--color-perigo-fundo);
-  color: var(--color-perigo);
-}
-.frota {
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  align-items: end;
 }
 </style>
