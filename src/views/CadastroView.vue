@@ -28,7 +28,7 @@ const dadosDoTipo = () =>
     transportadora: { rntrc: dados.rntrc, cidade: dados.cidade },
     terminal: { endereco: dados.endereco, capacidadeDescargaPorHora: dados.capacidadeDescargaPorHora },
     triagem: { endereco: dados.endereco, vagasPatio: dados.vagasPatio },
-  })[tipo.value]
+  })[tipo.value as 'cliente']
 
 async function enviar() {
   erro.value = ''
@@ -56,13 +56,14 @@ async function enviar() {
       Pedido enviado. Quando o porto aprovar, você recebe o login e a senha no email <strong>{{ comuns.email }}</strong>.
       <br /><RouterLink to="/login">Ir para o login</RouterLink>
     </p>
-    <form v-else @submit.prevent="enviar">
-      <label>
-        Tipo de cadastro
-        <select v-model="tipo">
-          <option v-for="t in TIPOS" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
-        </select>
-      </label>
+    <template v-else>
+    <label class="tipo">
+      Tipo de cadastro
+      <select v-model="tipo">
+        <option v-for="t in TIPOS" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
+      </select>
+    </label>
+    <form @submit.prevent="enviar">
       <label>Nome / razão social <input v-model="comuns.nome" required maxlength="120" /></label>
       <label>CNPJ <input v-model="comuns.documento" required maxlength="20" inputmode="numeric" /></label>
       <label>Email <input v-model="comuns.email" type="email" required /></label>
@@ -102,5 +103,14 @@ async function enviar() {
       <p v-if="erro" role="alert" class="erro">{{ erro }}</p>
       <button :disabled="enviando">{{ enviando ? 'Enviando…' : 'Enviar pedido' }}</button>
     </form>
+    </template>
   </main>
 </template>
+
+<style scoped>
+.tipo {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+</style>

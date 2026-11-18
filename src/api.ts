@@ -241,3 +241,85 @@ export const api = {
   patch: <T>(caminho: string, corpo: unknown = {}) => requisicao<T>('PATCH', caminho, corpo),
   del: <T>(caminho: string) => requisicao<T>('DELETE', caminho),
 }
+
+// Área da transportadora (GET /api/transportadora/...)
+export type Viagem = {
+  id: number
+  placa: string
+  motorista: string
+  motoristaId: number | null
+  status: StatusCaminhao
+  statusDesde: string | null
+  cliente: string
+  clienteId: number
+  clienteTipo: string
+  clienteCidade: string
+  capacidadeToneladas: number
+  pesoKg: number
+  comprimentoM: number
+  carrossel: boolean
+  origem: string
+  navio: { id: number; nome: string; tipoOperacao: 'exportacao' | 'importacao'; produto: string } | null
+  toneladas: number
+  janelaInicio: string | null
+  janelaFim: string | null
+  saidaSugerida: string | null
+  saidaReal: string | null
+  chegadaPatio: string | null
+  chegadaPrevista: string | null
+  distanciaKm: number | null
+  tempoComTransitoMin: number | null
+  atrasoTransitoMin: number | null
+  esperaPatioMin: number | null
+}
+export type Viagens = { agora: string; viagens: Viagem[] }
+export type SituacaoMotorista = 'livre' | 'escalado' | 'em_viagem' | 'no_porto'
+export type Membro = {
+  id: number
+  nome: string
+  email: string
+  perfil: 'operador' | 'motorista'
+  dados: DadosMembro
+  criadoEm: string
+  situacao: SituacaoMotorista
+  caminhao: { id: number; placa: string; status: StatusCaminhao } | null
+  viagens: number
+  concluidas: number
+  pontuais: number
+  chegaram: number
+}
+export type AlertaTransp = { id: number; hora: string; tipo: string; descricao: string }
+export type Veiculo = { id: number; placa: string; tipo: string; capacidadeToneladas: number; criadoEm: string }
+export type Atividade = { id: number; usuarioNome: string; descricao: string; criadoEm: string }
+export type DadosMembro = {
+  cpf?: string
+  nascimento?: string
+  telefone?: string
+  cidade?: string
+  cnh?: string
+  cnhCategoria?: string
+  cnhValidade?: string
+  ear?: boolean
+  toxicologicoValidade?: string
+  mopp?: boolean
+  moppValidade?: string
+  funcao?: string
+  turno?: string
+}
+export type Pedido = {
+  id: number
+  codigo: string
+  cliente: string
+  tipoOperacao: 'exportacao' | 'importacao'
+  produto: string
+  toneladas: number
+  origem: string
+  navio: string | null
+  prazo: string | null
+  criadoEm: string
+  dividido: number
+  falta: number
+  status: 'aberto' | 'em_planejamento' | 'planejado'
+  caminhoes?: number
+  cargas?: { id: number; placa: string; toneladas: number; data: string | null; motorista: { id: number; nome: string } | null }[]
+}

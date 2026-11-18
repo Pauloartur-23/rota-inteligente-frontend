@@ -3,11 +3,23 @@ import { ref } from 'vue'
 import { api, guardarToken, lerToken } from '../api'
 
 export type Perfil = 'admin' | 'cliente' | 'transportadora' | 'terminal' | 'triagem' | 'operador' | 'motorista'
-export type Usuario = { id: number; nome: string; email: string; perfil: Perfil; organizacao: { id: number; nome: string; tipo: string } | null }
+export type InfoPerfil = { telefone?: string; cargo?: string; cidade?: string; sobre?: string }
+export type Usuario = {
+  id: number
+  nome: string
+  email: string
+  perfil: Perfil
+  organizacao: { id: number; nome: string; tipo: string } | null
+  foto?: string | null
+  info?: InfoPerfil
+}
 
 /** Página inicial de cada perfil depois do login. */
 export const inicioDo = (p: Perfil) =>
-  p === 'admin' ? '/porto' : p === 'terminal' ? '/terminal' : p === 'triagem' ? '/triagem' : p === 'cliente' ? '/cliente' : p === 'transportadora' ? '/equipe' : '/conta'
+  ({ admin: '/porto', terminal: '/terminal', triagem: '/triagem', cliente: '/cliente', transportadora: '/transportadora', operador: '/operador', motorista: '/motorista' } as Record<string, string>)[p] ?? '/conta'
+
+/** Transportadora faz tudo na área dela; o operador vê e atribui motoristas, sem cadastrar nem apagar. */
+export const podeGerir = (u: Usuario | null) => u?.perfil === 'transportadora'
 
 export const useSessao = defineStore('sessao', () => {
   const usuario = ref<Usuario | null>(null)
@@ -42,5 +54,10 @@ export const useSessao = defineStore('sessao', () => {
     usuario.value = await api.patch<Usuario>('/auth/eu', { nome })
   }
 
-  return { usuario, carregar, entrar, sair, renomear }
+  /** Nome, contato, "sobre" e foto (data URL; null tira). Só os campos enviados mudam. */
+  async function atualizarPerfil(dados: Partial<InfoPerfil & { nome: string; foto: string | null }>) {
+    usuario.value = await api.patch<Usuario>('/auth/eu', dados)
+  }
+
+  return { usuario, carregar, entrar, sair, renomear, atualizarPerfil }
 })
