@@ -24,6 +24,7 @@ export type Caminhao = {
   empresaId: number
   terminalId: number
   triagemId: number | null
+  vagaTriagem: number | null
   navioId: number | null
   origemNome: string
   status: StatusCaminhao
@@ -60,7 +61,8 @@ export type Terminal = {
   vagasPatio: number
 }
 
-export type Triagem = { id: number; nome: string; lat: number; lng: number; raioKm: number; atendimentosSimultaneos: number }
+export type EstadoVaga = 'disponivel' | 'pausada' | 'indisponivel'
+export type Triagem = { id: number; nome: string; lat: number; lng: number; raioKm: number; atendimentosSimultaneos: number; vagas: EstadoVaga[] }
 
 export type Navio = {
   id: number
@@ -88,10 +90,11 @@ export type EstadoMapa = {
   semSistema: { saida: string; fila: number[] }
 }
 
-type CamposDinamicos = 'id' | 'status' | 'statusDesde' | 'lat' | 'lng' | 'heading' | 'progresso' | 'horaSaidaReal' | 'horaChegadaPatio' | 'esperaPatioMin'
+type CamposDinamicos = 'id' | 'status' | 'statusDesde' | 'lat' | 'lng' | 'heading' | 'progresso' | 'horaSaidaReal' | 'horaChegadaPatio' | 'esperaPatioMin' | 'vagaTriagem'
 export type AtualizacaoEstado = {
   agora: string
   terminais: Pick<Terminal, 'id' | 'status' | 'motivoPausa' | 'pausaAte'>[]
+  triagens: Pick<Triagem, 'id' | 'vagas'>[]
   caminhoes: Pick<Caminhao, CamposDinamicos>[]
   rotasMudaram: boolean
 }

@@ -1,18 +1,19 @@
 <script setup lang="ts">
-// Página inicial da triagem: quem está sendo atendido (com o botão de liberar), a fila no pátio e quem está chegando.
+// Página da conta de triagem: as vagas de atendimento (liberar, pausar, indisponível), a fila no pátio e quem está chegando.
 import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { api, type Caminhao } from '../api'
+import { useRoute } from 'vue-router'
+import { api, type Caminhao, type EstadoVaga } from '../api'
 import { useOperacao } from '../stores/operacao'
 import { EM_VIAGEM, hora, minutos, previsaoChegada } from '../status'
 
 const op = useOperacao()
 const rota = useRoute()
-const router = useRouter()
 
-const triagens = computed(() => op.estado?.triagens ?? [])
 // shortcut: sem login, sem id na URL abre a primeira triagem; com o login, vira a triagem do usuário
-const triagem = computed(() => triagens.value.find((t) => t.id === Number(rota.params.id)) ?? triagens.value[0])
+const triagem = computed(() => {
+  const ts = op.estado?.triagens ?? []
+  return ts.find((t) => t.id === Number(rota.params.id)) ?? ts[0]
+})
 const agora = computed(() => op.estado?.relogio.agora)
 const empresa = (id: number) => op.estado?.empresas.find((e) => e.id === id)?.nome ?? ''
 const desde = (d: string | null) => (d && agora.value ? minutos(Math.max(0, (+new Date(agora.value) - +new Date(d)) / 60_000)) : '—')
@@ -20,8 +21,7 @@ const desde = (d: string | null) => (d && agora.value ? minutos(Math.max(0, (+ne
 const daTriagem = computed(() => (op.estado?.caminhoes ?? []).filter((c) => c.triagemId === triagem.value?.id))
 const porData = (campo: 'horaChegadaPatio' | 'statusDesde') => (a: Caminhao, b: Caminhao) => +new Date(a[campo] ?? 0) - +new Date(b[campo] ?? 0) || a.id - b.id
 
-const emAtendimento = computed(() => daTriagem.value.filter((c) => c.status === 'em_triagem').sort(porData('statusDesde')))
-const vagas = computed(() => Array.from({ length: triagem.value?.atendimentosSimultaneos ?? 0 }, (_, i) => emAtendimento.value[i] ?? null))
+const emAtendimento = computed(() => daTriagem.value.filter((c) => c.status === 'em_triagem'))
 const naFila = computed(() => daTriagem.value.filter((c) => c.status === 'no_patio' && c.progresso >= 1).sort(porData('horaChegadaPatio')))
 const chegando = computed(() =>
   daTriagem.value
@@ -31,20 +31,38 @@ const chegando = computed(() =>
 )
 const liberados = computed(() => daTriagem.value.filter((c) => ['triado', 'chamado', 'descarregando', 'concluido'].includes(c.status)).length)
 
-const liberando = ref<number | null>(null)
+type Situacao = 'livre' | 'ocupada' | 'pausada' | 'indisponivel'
+const vagas = computed(() =>
+  (triagem.value?.vagas ?? []).map((estado, i) => {
+    const caminhao = emAtendimento.value.find((c) => c.vagaTriagem === i) ?? null
+    const situacao: Situacao = caminhao ? 'ocupada' : estado === 'disponivel' ? 'livre' : estado
+    return { i, caminhao, situacao }
+  }),
+)
+const ativas = computed(() => vagas.value.filter((v) => v.situacao === 'livre' || v.situacao === 'ocupada').length)
+
+const SITUACAO: Record<Situacao, { rotulo: string; classe: string }> = {
+  livre: { rotulo: 'Livre', classe: 'bg-sucesso-fundo text-sucesso' },
+  ocupada: { rotulo: 'Ocupada', classe: 'bg-tinta text-white' },
+  pausada: { rotulo: 'Pausada', classe: 'bg-[#fff2d6] text-[#7a5a00]' },
+  indisponivel: { rotulo: 'Indisponível', classe: 'bg-perigo-fundo text-perigo' },
+}
+
+const enviando = ref<string | null>(null)
 const erro = ref<string | null>(null)
-async function liberar(c: Caminhao) {
-  if (!triagem.value) return
-  liberando.value = c.id
+async function enviar(chave: string, caminho: string, corpo?: unknown) {
+  enviando.value = chave
   erro.value = null
   try {
-    await api.post(`/triagens/${triagem.value.id}/liberar/${c.id}`)
+    await api.post(caminho, corpo)
   } catch (e) {
     erro.value = (e as Error).message
   } finally {
-    liberando.value = null
+    enviando.value = null
   }
 }
+const liberar = (c: Caminhao) => enviar(`c${c.id}`, `/triagens/${triagem.value!.id}/liberar/${c.id}`)
+const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${triagem.value!.id}/vagas/${i}`, { estado })
 </script>
 
 <template>
@@ -60,12 +78,6 @@ async function liberar(c: Caminhao) {
             <p class="rotulo">Triagem</p>
             <h1 class="truncate text-[22px] font-bold">{{ triagem.nome }}</h1>
           </div>
-          <label v-if="triagens.length > 1" class="flex items-center gap-2 text-[14px]">
-            <span class="rotulo">Trocar</span>
-            <select class="campo w-auto" :value="triagem.id" @change="router.push(`/triagem/${($event.target as HTMLSelectElement).value}`)">
-              <option v-for="t in triagens" :key="t.id" :value="t.id">{{ t.nome }}</option>
-            </select>
-          </label>
           <p class="num ml-auto text-[14px] text-tinta-2">Agora {{ hora(agora) }}</p>
         </header>
 
@@ -76,7 +88,7 @@ async function liberar(c: Caminhao) {
           </div>
           <div class="rounded-xl bg-fundo p-4">
             <p class="rotulo">Em atendimento</p>
-            <p class="num text-[28px] font-bold">{{ emAtendimento.length }}<span class="text-[16px] font-medium text-tinta-3"> de {{ triagem.atendimentosSimultaneos }}</span></p>
+            <p class="num text-[28px] font-bold">{{ emAtendimento.length }}<span class="text-[16px] font-medium text-tinta-3"> de {{ ativas }} vagas ativas</span></p>
           </div>
           <div class="rounded-xl bg-fundo p-4">
             <p class="rotulo">Chegando</p>
@@ -88,51 +100,73 @@ async function liberar(c: Caminhao) {
           </div>
         </section>
 
-        <section aria-labelledby="t-atendimento">
-          <h2 id="t-atendimento" class="mb-3 text-[18px] font-bold">Em atendimento</h2>
+        <section aria-labelledby="t-vagas">
+          <h2 id="t-vagas" class="mb-3 text-[18px] font-bold">Vagas de atendimento</h2>
           <p v-if="erro" role="alert" class="mb-3 rounded-lg bg-perigo-fundo px-4 py-3 text-[14px] text-perigo">{{ erro }}</p>
           <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <template v-for="(c, i) in vagas" :key="c?.id ?? `livre-${i}`">
-              <article v-if="c" class="flex flex-col gap-3 rounded-xl bg-fundo p-4 shadow-flutuante">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="min-w-0">
-                    <p class="font-mono text-[20px] font-bold">{{ c.placa }}</p>
-                    <p class="truncate text-[14px] text-tinta-2">{{ empresa(c.empresaId) }} · {{ c.origemNome }}</p>
-                  </div>
-                  <span class="rotulo shrink-0">Vaga {{ i + 1 }}</span>
+            <article
+              v-for="v in vagas"
+              :key="v.i"
+              class="flex min-h-[230px] flex-col gap-3 rounded-xl bg-fundo p-4"
+              :class="v.situacao === 'ocupada' ? 'shadow-flutuante' : 'border border-borda'"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="text-[16px] font-bold">Vaga {{ v.i + 1 }}</h3>
+                <span class="rounded-full px-2.5 py-1 text-[12px] font-medium" :class="SITUACAO[v.situacao].classe">{{ SITUACAO[v.situacao].rotulo }}</span>
+              </div>
+
+              <template v-if="v.caminhao">
+                <div class="min-w-0">
+                  <p class="font-mono text-[20px] font-bold">{{ v.caminhao.placa }}</p>
+                  <p class="truncate text-[14px] text-tinta-2">{{ empresa(v.caminhao.empresaId) }} · {{ v.caminhao.origemNome }}</p>
                 </div>
                 <dl class="num grid grid-cols-2 gap-2 text-[14px]">
                   <div>
                     <dt class="rotulo">Chegou</dt>
-                    <dd>{{ hora(c.horaChegadaPatio) }}</dd>
+                    <dd>{{ hora(v.caminhao.horaChegadaPatio) }}</dd>
                   </div>
                   <div>
                     <dt class="rotulo">Em atendimento há</dt>
-                    <dd>{{ desde(c.statusDesde) }}</dd>
+                    <dd>{{ desde(v.caminhao.statusDesde) }}</dd>
                   </div>
                   <div>
                     <dt class="rotulo">Janela</dt>
-                    <dd>{{ hora(c.cota?.janelaInicio) }}–{{ hora(c.cota?.janelaFim) }}</dd>
+                    <dd>{{ hora(v.caminhao.cota?.janelaInicio) }}–{{ hora(v.caminhao.cota?.janelaFim) }}</dd>
                   </div>
                 </dl>
-                <button type="button" class="botao h-12 w-full text-[16px]" :disabled="liberando === c.id" @click="liberar(c)">
-                  {{ liberando === c.id ? 'Liberando…' : 'Liberar caminhão' }}
+                <button type="button" class="botao mt-auto h-12 w-full text-[16px]" :disabled="enviando === `c${v.caminhao.id}`" @click="liberar(v.caminhao)">
+                  {{ enviando === `c${v.caminhao.id}` ? 'Liberando…' : 'Liberar caminhão' }}
                 </button>
-              </article>
-              <article v-else class="grid min-h-[200px] place-items-center rounded-xl border-2 border-dashed border-borda p-4 text-center">
-                <div>
-                  <p class="text-[16px] font-medium">Vaga {{ i + 1 }} livre</p>
-                  <p class="text-[14px] text-tinta-3">{{ naFila.length ? 'O próximo da fila entra em instantes' : 'Ninguém na fila agora' }}</p>
+              </template>
+
+              <template v-else-if="v.situacao === 'livre'">
+                <p class="text-[14px] text-tinta-3">{{ naFila.length ? 'O próximo da fila entra em instantes.' : 'Ninguém na fila agora.' }}</p>
+                <div class="mt-auto grid grid-cols-2 gap-2">
+                  <button type="button" class="botao-2" :disabled="enviando === `v${v.i}`" @click="marcar(v.i, 'pausada')">Pausar</button>
+                  <button type="button" class="botao-2" :disabled="enviando === `v${v.i}`" @click="marcar(v.i, 'indisponivel')">Indisponível</button>
                 </div>
-              </article>
-            </template>
+              </template>
+
+              <template v-else-if="v.situacao === 'pausada'">
+                <p class="text-[14px] text-tinta-3">Em pausa: não recebe caminhões até retomar.</p>
+                <div class="mt-auto grid grid-cols-2 gap-2">
+                  <button type="button" class="botao" :disabled="enviando === `v${v.i}`" @click="marcar(v.i, 'disponivel')">Retomar</button>
+                  <button type="button" class="botao-2" :disabled="enviando === `v${v.i}`" @click="marcar(v.i, 'indisponivel')">Indisponível</button>
+                </div>
+              </template>
+
+              <template v-else>
+                <p class="text-[14px] text-tinta-3">Com problema ou equipamento parado: não recebe caminhões.</p>
+                <button type="button" class="botao mt-auto w-full" :disabled="enviando === `v${v.i}`" @click="marcar(v.i, 'disponivel')">Voltar a funcionar</button>
+              </template>
+            </article>
           </div>
         </section>
 
         <div class="grid gap-6 lg:grid-cols-2">
           <section aria-labelledby="t-fila" class="rounded-xl bg-fundo p-4">
             <h2 id="t-fila" class="mb-1 text-[18px] font-bold">Fila no pátio</h2>
-            <p class="mb-3 text-[13px] text-tinta-3">Na ordem de chegada. O primeiro entra quando uma vaga de atendimento libera.</p>
+            <p class="mb-3 text-[13px] text-tinta-3">Na ordem de chegada. O primeiro entra quando uma vaga livre aparece.</p>
             <p v-if="!naFila.length" class="py-6 text-center text-[14px] text-tinta-3">Ninguém esperando no pátio.</p>
             <ol v-else class="divide-y divide-borda">
               <li v-for="(c, i) in naFila" :key="c.id" class="num flex items-center gap-3 py-2.5 text-[14px]">
