@@ -79,6 +79,7 @@ export const router = createRouter({
     { path: '/cliente/pedidos', name: 'cliente-pedidos', component: () => import('./views/cliente/PedidosClienteView.vue'), meta: { conta: 'cliente', perfis: ['cliente'] } },
     // Conta da triagem: duas páginas e a barra só com as abas dela (meta.conta); ?id= escolhe a triagem (admin)
     { path: '/triagem', name: 'triagem', component: () => import('./views/TriagemView.vue'), meta: { perfis: ['triagem', 'admin'], conta: 'triagem', secao: 'chegando' } },
+    { path: '/triagem/pedidos', name: 'triagem-pedidos', component: () => import('./views/triagem/PedidosTriagemView.vue'), meta: { perfis: ['triagem'], conta: 'triagem' } },
     { path: '/triagem/vagas', name: 'triagem-vagas', component: () => import('./views/TriagemView.vue'), meta: { perfis: ['triagem', 'admin'], conta: 'triagem', secao: 'vagas' } },
   ],
 })

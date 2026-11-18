@@ -20,12 +20,15 @@ const hh = (d: string) => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-dig
 const horas = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`
 const PROVEDOR: Record<string, string> = { tomtom: 'com o trânsito previsto (TomTom)', osrm: 'sem trânsito (OSRM)', demo: 'rota de demonstração' }
 
+// etapas reais da volta escolhida: a triagem e o terminal marcam quando leem o código
+const hora = (d: string | null | undefined) => (d ? ` · ${new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '')
 const etapas = computed(() => [
   { t: 'Designado pelo operador', feito: true },
-  { t: 'Rota e janela calculadas', feito: !!c.value?.agenda.length },
-  { t: 'Saída', feito: false },
-  { t: 'Chegada ao pátio de triagem', feito: false },
-  { t: 'Descarga no terminal', feito: false },
+  { t: 'Rota, janela e fila calculadas', feito: !!c.value?.agenda.length },
+  { t: `Entrou na triagem (código lido)${hora(a.value?.entradaTriagemEm)}`, feito: !!a.value?.entradaTriagemEm },
+  { t: `Liberado pela triagem${hora(a.value?.liberadoTriagemEm)}`, feito: !!a.value?.liberadoTriagemEm },
+  { t: `Chegou ao terminal (código lido)${hora(a.value?.chegadaTerminalEm)}`, feito: !!a.value?.chegadaTerminalEm },
+  { t: `Descarga concluída${hora(a.value?.concluidoEm)}`, feito: !!a.value?.concluidoEm },
 ])
 
 // QR do código da guarita da volta escolhida
@@ -114,12 +117,13 @@ watch([pronto, () => a.value?.id], () => {
             <h2 id="t-guarita">Código da guarita</h2>
             <img v-if="qr" :src="qr" :alt="`QR code do código ${a.codigoAcesso}`" width="160" height="160" />
             <p class="codigo tp-mono">{{ a.codigoAcesso }}</p>
-            <p class="tp-nota">Mostre na entrada do pátio. Vale só para a {{ a.volta }}ª volta, caminhão {{ c.placa }}.</p>
+            <p class="tp-nota">Mostre na triagem e depois no terminal. Vale só para a {{ a.volta }}ª volta, caminhão {{ c.placa }}, no dia da viagem.</p>
           </section>
         </div>
 
         <section class="tp-secao" aria-labelledby="t-mapa">
-          <h2 id="t-mapa">Rota até o pátio de triagem</h2>
+          <h2 id="t-mapa">Rota: {{ c.pedido.origem }} → pátio de triagem → {{ c.pedido.terminal ?? 'terminal' }}</h2>
+          <p v-if="c.pedido.tipoOperacao === 'importacao'" class="tp-nota">Importação: você chega pela triagem para buscar a carga no terminal e volta carregado pelo mesmo caminho (terminal → triagem → {{ c.pedido.origem }}).</p>
           <div class="mapa"><MapaBase :centro="[-48.9, -26.3]" :zoom="8" @pronto="aoFicarPronto" /></div>
         </section>
       </template>

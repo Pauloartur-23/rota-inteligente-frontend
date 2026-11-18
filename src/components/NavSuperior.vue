@@ -21,6 +21,7 @@ const ABAS_DA_CONTA: Record<string, { to: string; rotulo: string; icone: string 
   triagem: [
     { to: '/triagem', rotulo: 'Triagem', icone: 'M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4' },
     { to: '/triagem/vagas', rotulo: 'Vagas', icone: 'M3 5h8v14H3zM13 5h8v14h-8' },
+    { to: '/triagem/pedidos', rotulo: 'Pedidos', icone: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5' },
   ],
   porto: [
     { to: '/porto', rotulo: 'Porto', icone: 'M12 4v16M8 7h8M12 4a2 2 0 1 0 0-.01M5 13a7 7 0 0 0 14 0' },

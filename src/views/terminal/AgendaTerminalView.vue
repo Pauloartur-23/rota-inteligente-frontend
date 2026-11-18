@@ -3,6 +3,8 @@
 // com a ocupação de cada janela de 1 h contra a descarga por hora do terminal.
 import { computed, ref } from 'vue'
 import { api } from '../../api'
+import QrLeitor from '../../components/QrLeitor.vue'
+import { ETAPAS, type Passagem } from '../triagem/passagem'
 import PaginaTransp from '../transportadora/PaginaTransp.vue'
 import { useAtualizar } from '../transportadora/atualizar'
 
@@ -22,6 +24,7 @@ type Chegada = {
   janelaInicio: string
   distanciaKm: number
   codigoAcesso: string
+  status: Passagem['status']
 }
 type Agenda = { terminal: { nome: string; porHora: number }; dia: string; dias: string[]; fila: Chegada[] }
 
@@ -47,6 +50,33 @@ const janelas = computed(() => {
   return [...m].sort(([a], [b]) => +new Date(a) - +new Date(b))
 })
 const toneladas = computed(() => (dados.value?.fila ?? []).reduce((s, c) => s + c.toneladas, 0))
+// leitura do código no portão do terminal: só entra quem a triagem liberou
+const msg = ref('')
+const falha = ref('')
+const lendo = ref(false)
+async function ler(codigo: string) {
+  falha.value = msg.value = ''
+  lendo.value = true
+  try {
+    const p = await api.post<Passagem>('/terminal/agendamentos/ler', { codigo })
+    msg.value = `${p.placa} entrou no terminal: ${p.motorista ?? 'sem motorista'}, pedido ${p.pedido}, ${p.volta}ª volta.`
+    await atualizar()
+  } catch (e) {
+    falha.value = (e as Error).message
+  } finally {
+    lendo.value = false
+  }
+}
+async function concluir(c: Chegada) {
+  falha.value = msg.value = ''
+  try {
+    await api.post(`/terminal/agendamentos/${c.id}/concluir`, {})
+    msg.value = `Descarga de ${c.placa} concluída.`
+    await atualizar()
+  } catch (e) {
+    falha.value = (e as Error).message
+  }
+}
 const busca = ref('')
 const lista = computed(() => {
   const q = busca.value.trim().toLowerCase()
@@ -63,6 +93,14 @@ const lista = computed(() => {
     </template>
 
     <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
+
+    <section class="tp-cartao leitor" aria-labelledby="t-ler">
+      <h2 id="t-ler">Ler o código na entrada</h2>
+      <p class="tp-nota">QR do celular do motorista ou o código digitado. Só entra quem a triagem já liberou.</p>
+      <QrLeitor :ocupado="lendo" @codigo="ler" />
+      <p v-if="msg" role="status" class="tp-aviso">{{ msg }}</p>
+      <p v-if="falha" role="alert" class="tp-erro">{{ falha }}</p>
+    </section>
 
     <div v-if="dados?.dias.length" class="tp-chips" role="group" aria-label="Dias com caminhões agendados">
       <button v-for="d in dados.dias.slice(0, 10)" :key="d" type="button" class="tp-chip" :aria-pressed="iso(new Date(d)) === dia" @click="irPara(iso(new Date(d)))">{{ curto(d) }}</button>
@@ -92,7 +130,7 @@ const lista = computed(() => {
       <div v-else class="tp-tabela">
         <table>
           <thead>
-            <tr><th>Fila</th><th>Chegada</th><th>Placa</th><th>Motorista</th><th>Pedido</th><th>Transportadora</th><th>Carga</th><th>Saída</th><th>Guarita</th></tr>
+            <tr><th>Fila</th><th>Chegada</th><th>Placa</th><th>Motorista</th><th>Pedido</th><th>Transportadora</th><th>Carga</th><th>Saída</th><th>Guarita</th><th>Etapa</th></tr>
           </thead>
           <tbody>
             <tr v-for="c in lista" :key="c.id">
@@ -105,6 +143,10 @@ const lista = computed(() => {
               <td class="tp-num">{{ c.toneladas }} t {{ c.produto.toLowerCase() }}</td>
               <td class="tp-num">{{ hh(c.saidaSugerida) }}<br /><small class="tp-fraco">{{ Math.round(c.distanciaKm) }} km</small></td>
               <td class="tp-mono">{{ c.codigoAcesso }}</td>
+              <td>
+                <span class="tp-selo" :class="c.status === 'concluido' ? 'concluido' : c.status === 'no_terminal' ? 'alerta' : 'neutro'">{{ ETAPAS[c.status] }}</span>
+                <button v-if="c.status === 'no_terminal'" type="button" class="tp-botao peq concluir" @click="concluir(c)">Concluir descarga</button>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -114,6 +156,12 @@ const lista = computed(() => {
 </template>
 
 <style scoped>
+.leitor {
+  max-width: 640px;
+}
+.concluir {
+  margin-top: 6px;
+}
 .dia {
   height: 44px;
   padding: 0 12px;

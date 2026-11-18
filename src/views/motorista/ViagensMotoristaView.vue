@@ -21,6 +21,11 @@ export type AgendaVolta = {
   atrasoTransitoMin: number
   provedor: string
   codigoAcesso: string
+  status: 'agendado' | 'na_triagem' | 'liberado' | 'no_terminal' | 'concluido'
+  entradaTriagemEm: string | null
+  liberadoTriagemEm: string | null
+  chegadaTerminalEm: string | null
+  concluidoEm: string | null
   fila: { posicao: number; total: number }
   rota?: [number, number][]
 }
