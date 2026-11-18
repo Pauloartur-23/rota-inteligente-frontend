@@ -39,13 +39,22 @@ const TRANSPORTADORA = [
     { para: '/transportadora/operadores', rotulo: 'Operadores', icone: I.operador },
     { para: '/transportadora/relatorios', rotulo: 'Relatórios', icone: I.relatorio },
 ]
-const LINKS: Record<string, { para: string; rotulo: string; icone: string }[]> = { transportadora: TRANSPORTADORA, operador: TRANSPORTADORA }
+const LINKS: Record<string, { para: string; rotulo: string; icone: string }[]> = {
+  transportadora: TRANSPORTADORA,
+  operador: [{ para: '/operador', rotulo: 'Painel', icone: I.inicio }, ...TRANSPORTADORA.slice(1)],
+  motorista: [
+    { para: '/motorista', rotulo: 'Minha viagem', icone: I.caminhao },
+    { para: '/mapa', rotulo: 'Mapa', icone: I.mapa },
+  ],
+}
 const links = computed(() => LINKS[sessao.usuario?.perfil ?? ''] ?? null)
 
 // Menu da bolinha de usuário: Perfil, Configurações e Sair
 const menuAberto = ref(false)
 const conta = ref<HTMLElement>()
-const linkPerfil = computed(() => (links.value ? '/transportadora/perfil' : '/conta'))
+const PERFIL: Record<string, string> = { transportadora: '/transportadora/perfil', operador: '/transportadora/perfil', motorista: '/motorista/perfil' }
+const linkPerfil = computed(() => PERFIL[sessao.usuario?.perfil ?? ''] ?? '/conta')
+const comAvisos = computed(() => sessao.usuario?.perfil === 'transportadora' || sessao.usuario?.perfil === 'operador')
 const router = useRouter()
 async function sair() {
   menuAberto.value = false
@@ -118,7 +127,7 @@ onMounted(async () => {
 
     <div class="ml-auto flex h-16 items-center gap-3">
       <RouterLink
-        v-if="links"
+        v-if="comAvisos"
         to="/transportadora/avisos"
         aria-label="Avisos"
         class="inline-flex h-10 items-center gap-2 rounded-full bg-fundo-2 px-4 text-[15px] font-medium text-tinta transition-colors hover:bg-fundo-3"
@@ -129,7 +138,7 @@ onMounted(async () => {
         </svg>
         <span class="hidden sm:inline" aria-hidden="true">Avisos</span>
       </RouterLink>
-      <span v-else class="hidden h-10 items-center gap-2 rounded-full bg-fundo-2 px-4 text-[15px] font-medium text-tinta-3 sm:inline-flex" title="Atividade: em breve">
+      <span v-else-if="!sessao.usuario" class="hidden h-10 items-center gap-2 rounded-full bg-fundo-2 px-4 text-[15px] font-medium text-tinta-3 sm:inline-flex" title="Atividade: em breve">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
           <path d="M6 3h12v18l-6-3-6 3zM9 8h6M9 12h6" stroke-linecap="round" stroke-linejoin="round" />
         </svg>

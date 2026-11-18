@@ -13,6 +13,9 @@ export const router = createRouter({
     { path: '/configuracoes', name: 'configuracoes', component: () => import('./views/ConfiguracoesView.vue'), meta: { perfis: [] } },
     { path: '/admin', name: 'admin', component: () => import('./views/AdminView.vue'), meta: { perfis: ['admin'] } },
     { path: '/equipe', redirect: '/transportadora/motoristas' },
+    { path: '/motorista', name: 'motorista', component: () => import('./views/motorista/MinhaViagemView.vue'), meta: { perfis: ['motorista'] } },
+    { path: '/motorista/perfil', name: 'motorista-perfil', component: () => import('./views/motorista/PerfilMotoristaView.vue'), meta: { perfis: ['motorista'] } },
+    { path: '/operador', name: 'operador', component: () => import('./views/transportadora/PainelOperadorView.vue'), meta: { perfis: ['operador', 'transportadora'] } },
     ...[
       { path: '', name: 'transp-inicio', component: () => import('./views/transportadora/InicioView.vue') },
       { path: 'viagens', name: 'transp-viagens', component: () => import('./views/transportadora/ViagensView.vue') },
