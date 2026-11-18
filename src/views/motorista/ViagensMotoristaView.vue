@@ -12,9 +12,12 @@ type Hoje = { placa: string; status: StatusCaminhao; origem: string; cliente: st
 export type CargaMotorista = {
   id: number
   placa: string
-  toneladas: number
+  toneladas: number // por volta
+  voltas: number
   data: string | null
-  pedido: { codigo: string; cliente: string; tipoOperacao: string; produto: string; origem: string; navio: string | null; prazo: string | null }
+  horarios: string[] // saída de cada volta
+  fila: { posicao: number; total: number } // ordem de saída entre os caminhões do pedido (por enquanto)
+  pedido: { codigo: string | null; cliente: string; tipoOperacao: string; produto: string; origem: string; navio: string | null; prazo: string | null; terminal: string | null; horasPorVolta: number | null }
 }
 const { dados, erro, carregando } = useAtualizar(
   async () => {
@@ -23,8 +26,9 @@ const { dados, erro, carregando } = useAtualizar(
   },
   { hoje: null as Hoje, cargas: [] as CargaMotorista[] },
 )
-const dataLonga = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' }) : 'Data a combinar')
-const total = computed(() => dados.value.cargas.reduce((s, c) => s + c.toneladas, 0))
+const dataLonga = (d: string | null) =>
+  d ? new Date(d).toLocaleString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Data a combinar'
+const total = computed(() => dados.value.cargas.reduce((s, c) => s + c.toneladas * c.voltas, 0))
 </script>
 
 <template>
@@ -64,9 +68,9 @@ const total = computed(() => dados.value.cargas.reduce((s, c) => s + c.toneladas
             <p class="titulo">{{ c.pedido.origem }} → porto</p>
             <p class="tp-nota">{{ c.pedido.cliente }} · {{ c.pedido.produto }} · pedido <span class="tp-mono">{{ c.pedido.codigo }}</span></p>
             <dl class="mini claro">
-              <div><dt>Caminhão</dt><dd class="tp-mono">{{ c.placa }}</dd></div>
-              <div><dt>Carga</dt><dd class="tp-num">{{ c.toneladas }} t</dd></div>
-              <div><dt>Navio</dt><dd>{{ c.pedido.navio ?? '—' }}</dd></div>
+              <div><dt>Caminhão</dt><dd class="tp-mono">{{ c.placa || 'a definir' }}</dd></div>
+              <div><dt>Carga</dt><dd class="tp-num">{{ c.toneladas }} t{{ c.voltas > 1 ? ` × ${c.voltas} voltas` : '' }}</dd></div>
+              <div><dt>Fila</dt><dd class="tp-num">{{ c.fila.posicao }}º de {{ c.fila.total }}</dd></div>
             </dl>
           </RouterLink>
         </li>
