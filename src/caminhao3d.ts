@@ -1,11 +1,9 @@
 // Camadas dos caminhões (modelo 3D + disco de status), usadas pelo mapa da operação e pela fila.
 // - Disco de status: só de perto (zoom >= ZOOM_DISCO); de longe fica só o caminhão.
 // - Tamanho: cresce com o zoom (PX_POR_METRO de 3 a 6), para não ficar pequenininho de perto.
-// - De longe (zoom < ZOOM_AGRUPAR): caminhões próximos viram um caminhão gigante (maior quanto mais caminhões),
-//   com a contagem em cima; ele se divide ao aproximar. Clique aproxima.
 // - TESTE: baú (carga) na cor da transportadora. Para desligar, CARGA_NA_COR_DA_TRANSPORTADORA = false.
 import type { Layer } from '@deck.gl/core'
-import { ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import { ScatterplotLayer } from '@deck.gl/layers'
 import { ScenegraphLayer } from '@deck.gl/mesh-layers'
 import { shallowRef } from 'vue'
 import type { Caminhao, LngLat } from './api'
@@ -20,47 +18,6 @@ export const ZOOM_DISCO = 11
 
 /** Pixels por metro do modelo (~15 m de caminhão): 3 de longe (~45 px), crescendo até 6 de perto (zoom 15+). */
 export const pxPorMetro = (zoom: number) => Math.min(6, Math.max(3, 3 + ((zoom - 11) * 3) / 4))
-
-// ---------- Agrupamento de longe ----------
-
-/** Abaixo deste zoom, caminhões a menos de ~RAIO_GRUPO_PX uns dos outros na tela viram um grupo. */
-// só bem de longe (estado inteiro para cima); de perto da região todos aparecem separados
-export const ZOOM_AGRUPAR = 7
-const RAIO_GRUPO_PX = 28
-
-export type Grupo = { grupo: true; pos: LngLat; n: number; rumo: number }
-/** O objeto clicado é um grupo (a tela aproxima nele em vez de abrir um caminhão). */
-export const ehGrupo = (o: unknown): o is Grupo => !!o && typeof o === 'object' && (o as Grupo).grupo === true
-
-/** Tamanho do caminhão gigante: vezes o tamanho de um caminhão, por faixa de quantidade (uma camada por faixa). */
-const FAIXAS_GRUPO = [
-  { ate: 3, vezes: 1.15 },
-  { ate: 9, vezes: 1.3 },
-  { ate: 19, vezes: 1.45 },
-  { ate: Infinity, vezes: 1.6 },
-]
-
-/** Grade na tela: cada célula de ~RAIO_GRUPO_PX junta quem caiu nela; célula com um só continua caminhão. */
-function agrupar(cams: Caminhao[], onde: (c: Caminhao) => { pos: LngLat }, rumo: (c: Caminhao) => number, zoom: number) {
-  const grau = (RAIO_GRUPO_PX * 360) / (512 * 2 ** zoom) // graus de longitude por célula neste zoom
-  const celulas = new Map<string, { cams: Caminhao[]; lng: number; lat: number }>()
-  for (const c of cams) {
-    const [lng, lat] = onde(c).pos
-    const k = `${Math.floor(lng / grau)}:${Math.floor(lat / grau)}`
-    const cel = celulas.get(k) ?? { cams: [], lng: 0, lat: 0 }
-    cel.cams.push(c)
-    cel.lng += lng
-    cel.lat += lat
-    celulas.set(k, cel)
-  }
-  const soltos: Caminhao[] = []
-  const grupos: Grupo[] = []
-  for (const cel of celulas.values()) {
-    if (cel.cams.length === 1) soltos.push(cel.cams[0])
-    else grupos.push({ grupo: true, n: cel.cams.length, rumo: rumo(cel.cams[0]), pos: [cel.lng / cel.cams.length, cel.lat / cel.cams.length] })
-  }
-  return { soltos: soltos.sort((a, b) => a.id - b.id), grupos }
-}
 
 // ---------- Baú na cor da transportadora (variações do .glb montadas no navegador) ----------
 
@@ -129,61 +86,23 @@ type Opcoes = {
   zoom: number
   onde: (c: Caminhao) => { pos: LngLat }
   rumo: (c: Caminhao) => number
+  /** Encolhe o caminhão quando há vizinhos colados (movimento.ts): fica onde está, só menor. */
+  escala?: (c: Caminhao) => number
   corDaTransportadora: (c: Caminhao) => string
   selecionado?: number | null
   pickable?: boolean
 }
 
+/**
+ * Parados na garagem sem viagem (sem cota hoje ou dia já encerrado) não aparecem: só poluíam o mapa.
+ * Quem tem viagem marcada, está na estrada, na triagem ou no terminal continua; o selecionado sempre aparece.
+ */
+export const FORA_DO_MAPA = new Set(['na_fila_empresa', 'concluido'])
+
 export function camadasDosCaminhoes(o: Opcoes): Layer[] {
+  o = { ...o, cams: o.cams.filter((c) => !FORA_DO_MAPA.has(c.status) || c.id === o.selecionado) }
   const px = pxPorMetro(o.zoom)
   const out: Layer[] = []
-  if (o.zoom < ZOOM_AGRUPAR) {
-    const { soltos, grupos } = agrupar(o.cams, o.onde, o.rumo, o.zoom)
-    // o selecionado nunca some dentro de um grupo
-    const sel = o.cams.find((c) => c.id === o.selecionado)
-    o = { ...o, cams: sel && !soltos.includes(sel) ? [...soltos, sel] : soltos, geracao: `${o.geracao}-${soltos.length}` }
-    // Caminhão gigante: o mesmo modelo, maior conforme a quantidade (sizeMinPixels é por camada, daí uma por faixa)
-    let de = 2
-    for (const f of FAIXAS_GRUPO) {
-      const daFaixa = grupos.filter((g) => g.n >= de && g.n <= f.ate)
-      de = f.ate + 1
-      if (!daFaixa.length) continue
-      out.push(
-        new ScenegraphLayer<Grupo>({
-          id: `${o.prefixo}-grupo-${f.vezes}`,
-          data: daFaixa,
-          scenegraph: MODELO,
-          getPosition: (g) => [...g.pos, 0],
-          getOrientation: (g) => [0, 180 - g.rumo, 90],
-          // de longe o tamanho na tela é o mínimo de pixels: é ele que faz o gigante ser maior
-          sizeScale: f.vezes,
-          sizeMinPixels: px * f.vezes,
-          _lighting: 'pbr',
-          pickable: true,
-          updateTriggers: { getPosition: o.quadro, getOrientation: o.quadro },
-        }),
-      )
-    }
-    // quantos caminhões há no gigante: etiqueta preta em cima dele
-    out.push(
-      new TextLayer<Grupo>({
-        id: `${o.prefixo}-grupos-n`,
-        data: grupos,
-        getPosition: (g) => g.pos,
-        getText: (g) => String(g.n),
-        getSize: 13,
-        getPixelOffset: [0, -30],
-        background: true,
-        getBackgroundColor: [0, 0, 0, 230],
-        backgroundPadding: [6, 3],
-        getColor: [255, 255, 255, 255],
-        fontFamily: 'system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif',
-        fontWeight: 700,
-        characterSet: '0123456789',
-        updateTriggers: { getPosition: o.quadro },
-      }),
-    )
-  }
   if (o.zoom >= ZOOM_DISCO) {
     out.push(
       new ScatterplotLayer<Caminhao>({
@@ -191,14 +110,14 @@ export function camadasDosCaminhoes(o: Opcoes): Layer[] {
         data: o.cams,
         getPosition: (c) => o.onde(c).pos,
         getFillColor: (c) => rgba(STATUS[c.status].cor, 230),
-        getRadius: (c) => (c.id === o.selecionado ? 13 : 8),
+        getRadius: (c) => (c.id === o.selecionado ? 13 : 8) * Math.max(0.6, o.escala?.(c) ?? 1),
         radiusUnits: 'pixels',
         stroked: true,
         getLineColor: (c) => (c.id === o.selecionado ? [0, 0, 0, 255] : [255, 255, 255, 255]),
         lineWidthUnits: 'pixels',
         getLineWidth: (c) => (c.id === o.selecionado ? 3 : 1.5),
         pickable: o.pickable,
-        updateTriggers: { getPosition: o.quadro, getRadius: o.selecionado, getLineColor: o.selecionado, getLineWidth: o.selecionado },
+        updateTriggers: { getPosition: o.quadro, getRadius: [o.selecionado, o.quadro], getLineColor: o.selecionado, getLineWidth: o.selecionado },
       }),
     )
   }
@@ -223,11 +142,15 @@ export function camadasDosCaminhoes(o: Opcoes): Layer[] {
         getPosition: (c) => [...o.onde(c).pos, 0],
         // glTF é Y para cima com a frente em +Z: roll 90 deixa em pé; a frente fica para o sul, daí 180 − rumo
         getOrientation: (c) => [0, 180 - o.rumo(c), 90],
+        getScale: (c) => {
+          const s = o.escala?.(c) ?? 1
+          return [s, s, s]
+        },
         sizeScale: 1,
         sizeMinPixels: px,
         _lighting: 'pbr', // usa os materiais do .glb; precisa das luzes do mapa (sem elas o modelo sai preto)
         pickable: o.pickable,
-        updateTriggers: { getPosition: o.quadro, getOrientation: o.quadro },
+        updateTriggers: { getPosition: o.quadro, getOrientation: o.quadro, getScale: o.quadro },
       }),
     )
   }
