@@ -6,7 +6,10 @@ export type Perfil = 'admin' | 'cliente' | 'transportadora' | 'terminal' | 'tria
 export type Usuario = { id: number; nome: string; email: string; perfil: Perfil; organizacao: { id: number; nome: string; tipo: string } | null }
 
 /** Página inicial de cada perfil depois do login. */
-export const inicioDo = (p: Perfil) => (p === 'admin' ? '/admin' : p === 'transportadora' ? '/transportadora' : '/conta')
+export const inicioDo = (p: Perfil) => (p === 'admin' ? '/admin' : p === 'transportadora' || p === 'operador' ? '/transportadora' : '/conta')
+
+/** Transportadora faz tudo na área dela; o operador vê e atribui motoristas, sem cadastrar nem apagar. */
+export const podeGerir = (u: Usuario | null) => u?.perfil === 'transportadora'
 
 export const useSessao = defineStore('sessao', () => {
   const usuario = ref<Usuario | null>(null)

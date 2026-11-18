@@ -109,7 +109,7 @@ export const guardarToken = (t: string | null) => {
   } catch {}
 }
 
-async function requisicao<T>(metodo: 'GET' | 'POST' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
+async function requisicao<T>(metodo: 'GET' | 'POST' | 'PATCH' | 'DELETE', caminho: string, corpo?: unknown): Promise<T> {
   const token = lerToken()
   const r = await fetch(`/api${caminho}`, {
     method: metodo,
@@ -127,6 +127,7 @@ async function requisicao<T>(metodo: 'GET' | 'POST' | 'DELETE', caminho: string,
 export const api = {
   get: <T>(caminho: string) => requisicao<T>('GET', caminho),
   post: <T>(caminho: string, corpo: unknown = {}) => requisicao<T>('POST', caminho, corpo),
+  patch: <T>(caminho: string, corpo: unknown) => requisicao<T>('PATCH', caminho, corpo),
   del: <T>(caminho: string) => requisicao<T>('DELETE', caminho),
 }
 
@@ -135,17 +136,40 @@ export type Viagem = {
   id: number
   placa: string
   motorista: string
+  motoristaId: number | null
   status: StatusCaminhao
+  statusDesde: string | null
   cliente: string
   origem: string
-  navio: { nome: string; tipoOperacao: 'exportacao' | 'importacao'; produto: string } | null
+  navio: { id: number; nome: string; tipoOperacao: 'exportacao' | 'importacao'; produto: string } | null
   toneladas: number
   janelaInicio: string | null
   janelaFim: string | null
   saidaSugerida: string | null
   saidaReal: string | null
+  chegadaPatio: string | null
   chegadaPrevista: string | null
   distanciaKm: number | null
+  tempoComTransitoMin: number | null
   atrasoTransitoMin: number | null
+  esperaPatioMin: number | null
 }
-export type Membro = { id: number; nome: string; email: string; perfil: 'operador' | 'motorista'; dados: { cnh?: string; telefone?: string }; criadoEm: string }
+export type Viagens = { agora: string; viagens: Viagem[] }
+export type SituacaoMotorista = 'livre' | 'escalado' | 'em_viagem' | 'no_porto'
+export type Membro = {
+  id: number
+  nome: string
+  email: string
+  perfil: 'operador' | 'motorista'
+  dados: { cnh?: string; cnhValidade?: string; telefone?: string }
+  criadoEm: string
+  situacao: SituacaoMotorista
+  caminhao: { id: number; placa: string; status: StatusCaminhao } | null
+  viagens: number
+  concluidas: number
+  pontuais: number
+  chegaram: number
+}
+export type AlertaTransp = { id: number; hora: string; tipo: string; descricao: string }
+export type Veiculo = { id: number; placa: string; tipo: string; capacidadeToneladas: number; criadoEm: string }
+export type Atividade = { id: number; usuarioNome: string; descricao: string; criadoEm: string }

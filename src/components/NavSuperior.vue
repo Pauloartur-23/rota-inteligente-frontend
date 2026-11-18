@@ -2,8 +2,8 @@
 // Barra superior no estilo da Uber: marca, abas com ícone e sublinhado, e à direita atividade + conta.
 // Sem login: Mapa e as abas de perfil (placeholders). Logado, as abas viram as páginas do perfil.
 import gsap from 'gsap'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { semMovimento } from '../animacoes'
 import { useSessao } from '../stores/sessao'
 
@@ -23,19 +23,32 @@ const I = {
   navio: 'M3 15l2 5h14l2-5zM6 15V9h12v6M12 4v5',
   motorista: PERFIS[0].icone,
   operador: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0M17 4l3 3',
-  perfil: 'M4 5h16v14H4zM8 9h8M8 13h5',
 }
-const LINKS: Record<string, { para: string; rotulo: string; icone: string }[]> = {
-  transportadora: [
+const TRANSPORTADORA = [
     { para: '/transportadora', rotulo: 'Início', icone: I.inicio },
     { para: '/transportadora/viagens', rotulo: 'Importações e exportações', icone: I.navio },
     { para: '/mapa', rotulo: 'Mapa', icone: I.mapa },
     { para: '/transportadora/motoristas', rotulo: 'Motoristas', icone: I.motorista },
     { para: '/transportadora/operadores', rotulo: 'Operadores', icone: I.operador },
-    { para: '/transportadora/perfil', rotulo: 'Perfil', icone: I.perfil },
-  ],
-}
+]
+const LINKS: Record<string, { para: string; rotulo: string; icone: string }[]> = { transportadora: TRANSPORTADORA, operador: TRANSPORTADORA }
 const links = computed(() => LINKS[sessao.usuario?.perfil ?? ''] ?? null)
+
+// Menu da bolinha de usuário: Perfil, Configurações e Sair
+const menuAberto = ref(false)
+const conta = ref<HTMLElement>()
+const linkPerfil = computed(() => (links.value ? '/transportadora/perfil' : '/conta'))
+const router = useRouter()
+async function sair() {
+  menuAberto.value = false
+  await sessao.sair()
+  router.push('/login')
+}
+function fora(e: Event) {
+  if (menuAberto.value && !conta.value?.contains(e.target as Node)) menuAberto.value = false
+}
+onMounted(() => document.addEventListener('pointerdown', fora))
+onUnmounted(() => document.removeEventListener('pointerdown', fora))
 
 const abas = ref<HTMLElement>()
 const traco = ref<HTMLElement>()
@@ -53,6 +66,7 @@ const rota = useRoute()
 watch(
   () => [rota.path, links.value],
   async () => {
+    menuAberto.value = false
     await nextTick()
     moverPara(ativa())
   },
@@ -101,19 +115,38 @@ onMounted(async () => {
         </svg>
         Atividade
       </span>
-      <RouterLink
-        :to="sessao.usuario ? '/conta' : '/login'"
-        class="flex items-center gap-2 text-tinta"
-        :aria-label="sessao.usuario ? `Minha conta (${sessao.usuario.nome})` : 'Entrar'"
-        :title="sessao.usuario ? sessao.usuario.nome : 'Entrar'"
-      >
+      <RouterLink v-if="!sessao.usuario" to="/login" class="flex items-center gap-2 text-tinta" aria-label="Entrar" title="Entrar">
         <span class="grid size-10 place-items-center rounded-full bg-tinta text-white">
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
             <path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20a7 7 0 0 1 14 0" stroke-linecap="round" />
           </svg>
         </span>
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
       </RouterLink>
+      <div v-else ref="conta" class="relative" @keydown.esc="menuAberto = false">
+        <button
+          type="button"
+          class="flex items-center gap-2 text-tinta"
+          aria-haspopup="menu"
+          :aria-expanded="menuAberto"
+          :aria-label="`Menu da conta (${sessao.usuario.nome})`"
+          @click="menuAberto = !menuAberto"
+        >
+          <span class="grid size-10 place-items-center rounded-full bg-tinta text-white">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
+              <path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20a7 7 0 0 1 14 0" stroke-linecap="round" />
+            </svg>
+          </span>
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" :class="menuAberto ? 'rotate-180' : ''">
+            <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </button>
+        <div v-if="menuAberto" role="menu" class="cartao-flutuante absolute top-12 right-0 z-30 w-56 overflow-hidden py-1">
+          <p class="truncate border-b border-borda px-4 py-2 text-[13px] text-tinta-2">{{ sessao.usuario.nome }}</p>
+          <RouterLink role="menuitem" :to="linkPerfil" class="item-menu">Perfil</RouterLink>
+          <RouterLink role="menuitem" to="/configuracoes" class="item-menu">Configurações</RouterLink>
+          <button role="menuitem" type="button" class="item-menu w-full text-left text-perigo" @click="sair">Sair</button>
+        </div>
+      </div>
     </div>
   </header>
 </template>
@@ -130,6 +163,22 @@ onMounted(async () => {
 }
 a.aba {
   color: #000;
+}
+/* a faixa de abas rola com o dedo; a barra de rolagem cinza só atrapalhava o sublinhado */
+nav {
+  scrollbar-width: none;
+}
+nav::-webkit-scrollbar {
+  display: none;
+}
+.item-menu {
+  display: block;
+  padding: 10px 16px;
+  font-size: 15px;
+}
+.item-menu:hover,
+.item-menu:focus-visible {
+  background: var(--color-fundo-2);
 }
 .aba svg {
   width: 18px;
