@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, type Caminhao, type EstadoVaga } from '../api'
+import MapaTriagem from '../components/MapaTriagem.vue'
 import QrLeitor from '../components/QrLeitor.vue'
 import { useOperacao } from '../stores/operacao'
 import { EM_VIAGEM, hora, minutos, previsaoChegada } from '../status'
@@ -85,50 +86,51 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
 </script>
 
 <template>
-  <main class="overflow-y-auto bg-fundo-2">
-    <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6">
+  <!-- Mesmo layout do Mapa da operação: coluna lisa à esquerda e o mapa da triagem ao lado, com cantos arredondados -->
+  <div class="sem-barra flex min-h-0 flex-col gap-4 overflow-y-auto p-4 lg:flex-row lg:gap-5 lg:overflow-hidden">
+    <aside class="sem-barra flex max-h-full w-full shrink-0 flex-col gap-6 self-start overflow-y-auto bg-fundo lg:w-[440px]">
       <p v-if="op.erro" role="alert" class="rounded-lg bg-perigo-fundo px-4 py-3 text-[14px] text-perigo">Sem conexão com o servidor: {{ op.erro }}</p>
       <p v-else-if="!op.estado" class="text-[14px] text-tinta-3">Carregando a triagem…</p>
       <p v-else-if="!triagem" class="text-[14px] text-tinta-3">Nenhuma triagem cadastrada.</p>
 
       <template v-else>
-        <header class="flex flex-wrap items-end gap-4">
-          <div class="min-w-0">
-            <p class="rotulo">Triagem</p>
-            <h1 class="truncate text-[22px] font-bold">{{ triagem.nome }}</h1>
-          </div>
-          <p class="num ml-auto text-[14px] text-tinta-2">Agora {{ hora(agora) }}</p>
+        <header>
+          <p class="rotulo">{{ triagem.nome }} · agora {{ hora(agora) }}</p>
+          <h1 class="mt-1 text-[34px] leading-tight font-bold tracking-tight">{{ secao === 'vagas' ? 'Vagas de atendimento' : 'Triagem' }}</h1>
+          <p class="mt-3 text-[18px] leading-snug text-tinta-2">
+            {{ secao === 'vagas' ? 'Leia o QR do motorista para ele entrar numa vaga livre e libere quando terminar.' : 'Quem já chegou e aguarda vaga, e quem está a caminho desta triagem.' }}
+          </p>
         </header>
 
-        <section class="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Resumo">
-          <div class="rounded-xl bg-fundo p-4">
+        <section class="grid grid-cols-2 gap-3" aria-label="Resumo">
+          <div class="rounded-xl bg-fundo-2 p-4">
             <p class="rotulo">Aguardando vaga</p>
             <p class="num text-[28px] font-bold">{{ naFila.length }}</p>
           </div>
-          <div class="rounded-xl bg-fundo p-4">
+          <div class="rounded-xl bg-fundo-2 p-4">
             <p class="rotulo">Em atendimento</p>
             <p class="num text-[28px] font-bold">{{ emAtendimento.length }}<span class="text-[16px] font-medium text-tinta-3"> de {{ ativas }} vagas ativas</span></p>
           </div>
-          <div class="rounded-xl bg-fundo p-4">
+          <div class="rounded-xl bg-fundo-2 p-4">
             <p class="rotulo">A caminho</p>
             <p class="num text-[28px] font-bold">{{ chegando.length }}</p>
           </div>
-          <div class="rounded-xl bg-fundo p-4">
+          <div class="rounded-xl bg-fundo-2 p-4">
             <p class="rotulo">Liberados hoje</p>
             <p class="num text-[28px] font-bold">{{ liberados }}</p>
           </div>
         </section>
 
         <section v-if="secao === 'vagas'" aria-labelledby="t-vagas">
-          <div class="mb-6 rounded-xl bg-fundo p-4">
+          <div class="mb-6 rounded-xl bg-fundo-2 p-4">
             <h2 class="mb-1 text-[18px] font-bold">Entrada pelo QR</h2>
             <p class="mb-3 text-[13px] text-tinta-3">Leia o QR do motorista: o caminhão vai para a primeira vaga livre.</p>
             <QrLeitor :ocupado="enviando === 'qr'" @codigo="ler" />
             <p v-if="entrada" role="status" class="mt-3 rounded-lg bg-sucesso-fundo px-4 py-3 text-[14px] font-medium text-sucesso">{{ entrada }}</p>
             <p v-if="erro" role="alert" class="mt-3 rounded-lg bg-perigo-fundo px-4 py-3 text-[14px] text-perigo">{{ erro }}</p>
           </div>
-          <h2 id="t-vagas" class="mb-3 text-[18px] font-bold">Vagas de atendimento</h2>
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <h2 id="t-vagas" class="mb-3 text-[18px] font-bold">Vagas</h2>
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
             <article
               v-for="v in vagas"
               :key="v.i"
@@ -188,7 +190,7 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
           </div>
         </section>
 
-        <section v-else aria-labelledby="t-chegando" class="rounded-xl bg-fundo p-4">
+        <section v-else aria-labelledby="t-chegando">
             <h2 id="t-chegando" class="mb-1 text-[18px] font-bold">Chegando</h2>
             <p class="mb-3 text-[13px] text-tinta-3">Primeiro quem já chegou e aguarda vaga (na ordem de chegada), depois quem está a caminho.</p>
             <p v-if="!naFila.length && !chegando.length" class="py-6 text-center text-[14px] text-tinta-3">Nenhum caminhão chegando.</p>
@@ -215,6 +217,8 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
             </ul>
           </section>
       </template>
-    </div>
-  </main>
+    </aside>
+
+    <MapaTriagem v-if="triagem" :triagem-id="triagem.id" />
+  </div>
 </template>

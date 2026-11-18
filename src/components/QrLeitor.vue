@@ -76,14 +76,14 @@ onBeforeUnmount(fecharCamera)
         id="codigo-motorista"
         ref="campo"
         v-model="texto"
-        class="campo h-12 min-w-0 flex-1 font-mono text-[18px] tracking-[0.2em] uppercase"
+        class="campo h-12 min-w-0 basis-full bg-fundo font-mono text-[18px] tracking-[0.2em] uppercase"
         placeholder="Código do QR"
         maxlength="6"
         autocomplete="off"
         spellcheck="false"
       />
-      <button type="submit" class="botao h-12" :disabled="ocupado || texto.trim().length !== 6">Registrar entrada</button>
-      <button type="button" class="botao-2 h-12" @click="cameraAberta ? fecharCamera() : abrirCamera()">
+      <button type="submit" class="botao h-12 flex-1" :disabled="ocupado || texto.trim().length !== 6">Registrar entrada</button>
+      <button type="button" class="botao-2 h-12 flex-1 bg-fundo" @click="cameraAberta ? fecharCamera() : abrirCamera()">
         {{ cameraAberta ? 'Fechar câmera' : 'Ler com a câmera' }}
       </button>
     </form>
