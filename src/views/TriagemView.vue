@@ -163,25 +163,7 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
           </div>
         </section>
 
-        <div class="grid gap-6 lg:grid-cols-2">
-          <section aria-labelledby="t-fila" class="rounded-xl bg-fundo p-4">
-            <h2 id="t-fila" class="mb-1 text-[18px] font-bold">Fila no pátio</h2>
-            <p class="mb-3 text-[13px] text-tinta-3">Na ordem de chegada. O primeiro entra quando uma vaga livre aparece.</p>
-            <p v-if="!naFila.length" class="py-6 text-center text-[14px] text-tinta-3">Ninguém esperando no pátio.</p>
-            <ol v-else class="divide-y divide-borda">
-              <li v-for="(c, i) in naFila" :key="c.id" class="num flex items-center gap-3 py-2.5 text-[14px]">
-                <span class="grid size-7 shrink-0 place-items-center rounded-full bg-fundo-3 text-[13px] font-bold">{{ i + 1 }}</span>
-                <span class="font-mono font-bold">{{ c.placa }}</span>
-                <span class="min-w-0 flex-1 truncate text-tinta-2">{{ empresa(c.empresaId) }}</span>
-                <span class="text-right">
-                  <span class="block">Chegou {{ hora(c.horaChegadaPatio) }}</span>
-                  <span class="block text-[12px] text-tinta-3">espera {{ desde(c.horaChegadaPatio) }}</span>
-                </span>
-              </li>
-            </ol>
-          </section>
-
-          <section aria-labelledby="t-chegando" class="rounded-xl bg-fundo p-4">
+        <section aria-labelledby="t-chegando" class="rounded-xl bg-fundo p-4">
             <h2 id="t-chegando" class="mb-1 text-[18px] font-bold">Chegando</h2>
             <p class="mb-3 text-[13px] text-tinta-3">Caminhões com cota para esta triagem que ainda não entraram no pátio.</p>
             <p v-if="!chegando.length" class="py-6 text-center text-[14px] text-tinta-3">Nenhum caminhão a caminho.</p>
@@ -198,7 +180,6 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
               </li>
             </ul>
           </section>
-        </div>
       </template>
     </div>
   </main>
