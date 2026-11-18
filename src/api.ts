@@ -6,6 +6,8 @@ export type StatusCaminhao =
   | 'a_caminho'
   | 'atrasado'
   | 'no_patio'
+  | 'em_triagem'
+  | 'triado'
   | 'chamado'
   | 'descarregando'
   | 'concluido'
@@ -21,6 +23,7 @@ export type Caminhao = {
   placa: string
   empresaId: number
   terminalId: number
+  triagemId: number | null
   navioId: number | null
   origemNome: string
   status: StatusCaminhao
@@ -57,6 +60,8 @@ export type Terminal = {
   vagasPatio: number
 }
 
+export type Triagem = { id: number; nome: string; lat: number; lng: number; raioKm: number; atendimentosSimultaneos: number }
+
 export type Navio = {
   id: number
   nome: string
@@ -75,6 +80,7 @@ export type EstadoMapa = {
   patio: { nome: string; lat: number; lng: number; raioKm: number }
   br280: LngLat[]
   terminais: Terminal[]
+  triagens: Triagem[]
   navios: Navio[]
   empresas: Empresa[]
   caminhoes: Caminhao[]

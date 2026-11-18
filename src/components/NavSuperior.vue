@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Barra superior no estilo da Uber: marca, abas com ícone e sublinhado, e à direita atividade + conta.
-// Só o Mapa existe; os perfis e a conta são placeholders até o login e as interfaces de cada um.
+// Mapa e Triagem existem; os outros perfis e a conta são placeholders até o login e as interfaces de cada um.
 import gsap from 'gsap'
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -11,6 +11,7 @@ const PERFIS = [
   { rotulo: 'Cliente', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' },
   { rotulo: 'Transportadora', icone: 'M2 7h11v9H2zM13 10h4.5l3.5 3.5V16h-8M6 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01' },
   { rotulo: 'Porto', icone: 'M12 4v16M8 7h8M12 4a2 2 0 1 0 0-.01M5 13a7 7 0 0 0 14 0' },
+  { rotulo: 'Terminal', icone: 'M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6' },
 ]
 
 const abas = ref<HTMLElement>()
@@ -48,6 +49,10 @@ onMounted(async () => {
       <RouterLink to="/mapa" class="aba" active-class="ativa">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" /></svg>
         Mapa
+      </RouterLink>
+      <RouterLink to="/triagem" class="aba" active-class="ativa">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4" /></svg>
+        Triagem
       </RouterLink>
       <span v-for="p in PERFIS" :key="p.rotulo" class="aba text-tinta-3" aria-disabled="true" :title="`${p.rotulo}: em breve`">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="p.icone" /></svg>

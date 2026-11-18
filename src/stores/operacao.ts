@@ -39,6 +39,7 @@ export const useOperacao = defineStore('operacao', () => {
     const terms = new Map(u.terminais.map((t) => [t.id, t]))
     estado.value = {
       ...e,
+      relogio: { ...e.relogio, agora: u.agora },
       caminhoes: e.caminhoes.map((c) => ({ ...c, ...cams.get(c.id) })),
       terminais: e.terminais.map((t) => ({ ...t, ...terms.get(t.id) })),
     }

@@ -10,6 +10,8 @@ export const STATUS: Record<StatusCaminhao, { rotulo: string; cor: string }> = {
   a_caminho: { rotulo: 'A caminho', cor: '#ff6937' },
   atrasado: { rotulo: 'Atrasado', cor: '#e11900' },
   no_patio: { rotulo: 'No pátio', cor: '#ffc043' },
+  em_triagem: { rotulo: 'Em triagem', cor: '#ffc043' },
+  triado: { rotulo: 'Liberado pela triagem', cor: '#c99400' },
   chamado: { rotulo: 'Chamado', cor: '#c99400' },
   descarregando: { rotulo: 'Descarregando', cor: '#05944f' },
   concluido: { rotulo: 'Concluído', cor: '#03703c' },
@@ -23,7 +25,7 @@ export const ORDEM_STATUS = Object.keys(STATUS) as StatusCaminhao[]
 export const ETAPAS = [
   { id: 'origem', rotulo: 'Na origem', status: ['na_fila_empresa', 'liberado'] },
   { id: 'estrada', rotulo: 'Na estrada', status: ['a_caminho', 'atrasado', 'perdeu_vaga'] },
-  { id: 'porto', rotulo: 'No porto', status: ['no_patio', 'chamado', 'descarregando'] },
+  { id: 'porto', rotulo: 'No porto', status: ['no_patio', 'em_triagem', 'triado', 'chamado', 'descarregando'] },
   { id: 'concluido', rotulo: 'Concluídos', status: ['concluido'] },
 ] as const satisfies readonly { id: string; rotulo: string; status: readonly StatusCaminhao[] }[]
 
@@ -65,6 +67,10 @@ export function resumo(c: Caminhao, agora: string | undefined) {
       return `Chega ${hora(chegada)}, depois da janela`
     case 'no_patio':
       return c.progresso < 1 ? 'Entrou na cerca de 2 km' : `No pátio desde ${hora(c.horaChegadaPatio)}`
+    case 'em_triagem':
+      return `Em triagem desde ${hora(c.statusDesde)}`
+    case 'triado':
+      return 'Liberado pela triagem: aguarda o terminal'
     case 'chamado':
       return 'Indo do pátio ao terminal'
     case 'descarregando':
