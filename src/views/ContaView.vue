@@ -31,7 +31,7 @@ const iniciais = computed(() =>
 // Atalhos de cada perfil (o que essa pessoa abre todo dia)
 const ATALHOS: Record<string, { to: string; rotulo: string; texto: string; icone: string }[]> = {
   admin: [
-    { to: '/porto/fila', rotulo: 'Fila no mapa', texto: 'Todos os caminhões, com filtros', icone: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14' },
+    { to: '/porto', rotulo: 'Fila no mapa', texto: 'Todos os caminhões, com filtros', icone: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14' },
     { to: '/porto/cadastros', rotulo: 'Aprovar cadastros', texto: 'Terminais, triagens e transportadoras', icone: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 11l2 2 4-4' },
     { to: '/porto/locais', rotulo: 'Locais e rotas', texto: 'Pontos no mapa e simular trajeto', icone: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z' },
     { to: '/porto/cotas', rotulo: 'Cotas dos terminais', texto: 'Quanto cada terminal recebe por dia', icone: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
