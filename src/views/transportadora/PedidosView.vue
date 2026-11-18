@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { api, type Pedido } from '../../api'
+import GraficoColunas from './GraficoColunas.vue'
+import GraficoRosca from './GraficoRosca.vue'
 import Janela from './Janela.vue'
 import PaginaTransp from './PaginaTransp.vue'
 import { useAtualizar } from './atualizar'
@@ -18,6 +20,21 @@ const filtro = ref<'' | Pedido['status']>('')
 const lista = computed(() => pedidos.value.filter((p) => !filtro.value || p.status === filtro.value))
 const conta = (s: Pedido['status']) => pedidos.value.filter((p) => p.status === s).length
 const pct = (p: Pedido) => Math.min(100, Math.round((p.dividido / p.toneladas) * 100))
+
+// Resumo no jeito do Início: números, rosca da situação e toneladas por cliente
+const soma = (f: (p: Pedido) => number) => pedidos.value.reduce((t, p) => t + f(p), 0)
+const metricas = computed(() => [
+  { rotulo: 'Pedidos', valor: pedidos.value.length, destaque: true },
+  { rotulo: 'Toneladas pedidas', valor: soma((p) => p.toneladas).toLocaleString('pt-BR') },
+  { rotulo: 'Já em caminhões', valor: soma((p) => p.dividido).toLocaleString('pt-BR') },
+  { rotulo: 'Caminhões escalados', valor: soma((p) => p.caminhoes ?? 0) },
+])
+const situacao = computed(() => (Object.keys(ESTADO) as Pedido['status'][]).map((s) => ({ rotulo: ESTADO[s].rotulo, valor: conta(s) })))
+const porCliente = computed(() => {
+  const m = new Map<string, number>()
+  for (const p of pedidos.value) m.set(p.cliente, (m.get(p.cliente) ?? 0) + p.dividido)
+  return [...m].map(([rotulo, valor]) => ({ rotulo, valor: Math.round(valor) }))
+})
 
 const abrindo = ref(false)
 const codigo = ref('')
@@ -44,6 +61,20 @@ async function abrir() {
       <button type="button" class="tp-botao" @click="abrindo = true">Abrir pedido pelo código</button>
     </template>
     <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
+
+    <dl v-if="pedidos.length" class="tp-grade metricas" aria-label="Resumo dos pedidos">
+      <div v-for="m in metricas" :key="m.rotulo" class="tp-metrica" :class="{ destaque: m.destaque }"><dt>{{ m.rotulo }}</dt><dd>{{ m.valor }}</dd></div>
+    </dl>
+    <div v-if="pedidos.length" class="tp-grade g2">
+      <figure class="tp-cartao">
+        <figcaption><h3>Situação dos pedidos</h3></figcaption>
+        <GraficoRosca :partes="situacao" centro="pedidos" />
+      </figure>
+      <figure class="tp-cartao">
+        <figcaption><h3>Toneladas em caminhões por cliente</h3></figcaption>
+        <GraficoColunas :colunas="porCliente" />
+      </figure>
+    </div>
 
     <div class="tp-chips" role="group" aria-label="Filtrar pedidos">
       <button type="button" class="tp-chip" :aria-pressed="!filtro" @click="filtro = ''">Todos <span class="n">{{ pedidos.length }}</span></button>

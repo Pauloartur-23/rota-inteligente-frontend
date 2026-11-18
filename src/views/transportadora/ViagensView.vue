@@ -1,20 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { api, type Membro, type Viagem, type Viagens } from '../../api'
-import { hora, minutos, ORDEM_STATUS, STATUS } from '../../status'
+import { useRouter } from 'vue-router'
+import { api, type Viagem, type Viagens } from '../../api'
+import { hora, ORDEM_STATUS, STATUS } from '../../status'
 import PaginaTransp from './PaginaTransp.vue'
-import RotaMini from './RotaMini.vue'
 import SeloStatus from './SeloStatus.vue'
 import { useAtualizar } from './atualizar'
 
 // Lista completa das importações e exportações: busca, filtros, agrupamento por navio, planilha e detalhes.
-const { dados, erro, carregando, atualizar } = useAtualizar(
-  async () => {
-    const [v, equipe] = await Promise.all([api.get<Viagens>('/transportadora/viagens'), api.get<Membro[]>('/transportadora/equipe')])
-    return { ...v, motoristas: equipe.filter((m) => m.perfil === 'motorista') }
-  },
-  { agora: '', viagens: [] as Viagem[], motoristas: [] as Membro[] },
-)
+const { dados, erro, carregando } = useAtualizar(() => api.get<Viagens>('/transportadora/viagens'), { agora: '', viagens: [] as Viagem[] })
 const viagens = computed(() => dados.value.viagens)
 
 const busca = ref('')
@@ -64,46 +58,13 @@ function exportar() {
   URL.revokeObjectURL(a.href)
 }
 
-// Detalhes de uma viagem (janela modal)
-const dialogo = ref<HTMLDialogElement>()
-const aberta = ref<Viagem | null>(null)
-const rota = ref<{ polyline: [number, number][]; trechos: { i0: number; i1: number; cor: string }[]; posicao: [number, number] } | null>(null)
-const escolhido = ref<number | null>(null)
-const msg = ref('')
-async function abrir(v: Viagem) {
-  aberta.value = v
-  escolhido.value = v.motoristaId
-  msg.value = ''
-  rota.value = null
-  dialogo.value?.showModal()
-  rota.value = await api.get<typeof rota.value>(`/transportadora/viagens/${v.id}/rota`).catch(() => null)
-}
-async function atribuir() {
-  if (!aberta.value) return
-  try {
-    await api.post(`/transportadora/viagens/${aberta.value.id}/motorista`, { motoristaId: escolhido.value })
-    msg.value = 'Motorista atualizado.'
-    await atualizar()
-    aberta.value = viagens.value.find((v) => v.id === aberta.value!.id) ?? aberta.value
-  } catch (e) {
-    msg.value = (e as Error).message
-  }
-}
-const etapas = computed(() => {
-  const v = aberta.value
-  if (!v) return []
-  return [
-    { rotulo: 'Saída sugerida', hora: v.saidaSugerida },
-    { rotulo: 'Saiu', hora: v.saidaReal },
-    { rotulo: 'Chegou ao pátio', hora: v.chegadaPatio },
-    { rotulo: v.status === 'concluido' ? 'Concluiu a descarga' : `Agora: ${STATUS[v.status].rotulo.toLowerCase()}`, hora: v.statusDesde },
-  ]
-})
+const router = useRouter()
+const abrir = (v: Viagem) => router.push(`/transportadora/viagens/${v.id}`)
 </script>
 
 <template>
   <PaginaTransp titulo="Importações e exportações">
-    <template #sub>{{ carregando ? 'Carregando…' : `${filtradas.length} de ${viagens.length} viagens · clique numa linha para ver os detalhes` }}</template>
+    <template #sub>{{ carregando ? 'Carregando…' : `${filtradas.length} de ${viagens.length} viagens · clique numa viagem para ver no mapa` }}</template>
     <template #acoes>
       <button type="button" class="tp-botao" :disabled="!filtradas.length" @click="exportar">Baixar planilha</button>
     </template>
@@ -163,48 +124,6 @@ const etapas = computed(() => {
       </table>
     </div>
 
-    <dialog ref="dialogo" class="tp-dialogo" aria-labelledby="t-viagem" @close="aberta = null">
-      <div v-if="aberta" class="corpo">
-        <header class="topo">
-          <div>
-            <h2 id="t-viagem">Viagem <span class="tp-mono">{{ aberta.placa }}</span></h2>
-            <p class="tp-nota">{{ opLabel(aberta) }} de {{ aberta.navio?.produto?.toLowerCase() }} · {{ aberta.navio?.nome }} · {{ aberta.cliente }}</p>
-          </div>
-          <button type="button" class="tp-botao tp-botao-icone peq" aria-label="Fechar" @click="dialogo?.close()">✕</button>
-        </header>
-        <SeloStatus :status="aberta.status" class="selo" />
-        <RotaMini v-if="rota" :polyline="rota.polyline" :trechos="rota.trechos" :posicao="rota.posicao" />
-        <p v-else class="tp-nota">Carregando rota…</p>
-        <p class="tp-nota">
-          {{ aberta.origem }} → pátio de triagem<span v-if="aberta.distanciaKm"> · {{ Math.round(aberta.distanciaKm) }} km</span>
-          <span v-if="aberta.tempoComTransitoMin"> · {{ minutos(aberta.tempoComTransitoMin) }}</span>
-          <span v-if="aberta.atrasoTransitoMin"> · {{ minutos(aberta.atrasoTransitoMin) }} de atraso por trânsito</span>
-        </p>
-        <ol class="linha-tempo">
-          <li v-for="e in etapas" :key="e.rotulo" :class="{ feito: e.hora }">
-            <strong class="tp-num">{{ hora(e.hora) }}</strong> {{ e.rotulo }}
-          </li>
-        </ol>
-        <dl class="tp-dados">
-          <div><dt>Janela no terminal</dt><dd class="tp-num">{{ aberta.janelaInicio ? `${hora(aberta.janelaInicio)}–${hora(aberta.janelaFim)}` : 'Sem cota hoje' }}</dd></div>
-          <div><dt>Carga</dt><dd class="tp-num">{{ aberta.toneladas }} t</dd></div>
-        </dl>
-        <form class="tp-form atribuir" @submit.prevent="atribuir">
-          <label class="tp-campo">
-            Motorista
-            <select v-model="escolhido">
-              <option :value="null">Sem motorista</option>
-              <option v-for="m in dados.motoristas" :key="m.id" :value="m.id">
-                {{ m.nome }}{{ m.caminhao && m.caminhao.id !== aberta.id ? ` (hoje no ${m.caminhao.placa})` : '' }}
-              </option>
-            </select>
-          </label>
-          <button class="tp-botao">Salvar motorista</button>
-        </form>
-        <p v-if="!dados.motoristas.length" class="tp-nota">Cadastre motoristas na página Motoristas para atribuir.</p>
-        <p v-if="msg" role="status" class="tp-aviso">{{ msg }}</p>
-      </div>
-    </dialog>
   </PaginaTransp>
 </template>
 

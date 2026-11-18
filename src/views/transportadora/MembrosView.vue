@@ -189,15 +189,7 @@ const iniciais = (n: string) => n.split(' ').filter(Boolean).slice(0, 2).map((p)
       </ul>
     </section>
 
-    <div v-if="perfil === 'operador'" class="tp-grade g2">
-      <section class="tp-cartao" aria-labelledby="t-perm">
-        <h2 id="t-perm">O que o operador faz</h2>
-        <ul class="tp-lista">
-          <li><strong>Abre os pedidos</strong> dos clientes pelo código e divide a carga em caminhões e motoristas</li>
-          <li><strong>Atribui e troca</strong> o motorista de cada viagem e manda avisos</li>
-          <li><strong>Não pode</strong> cadastrar, importar ou apagar ninguém, nem mudar a frota</li>
-        </ul>
-      </section>
+    <div v-if="perfil === 'operador'">
       <section class="tp-cartao" aria-labelledby="t-ativ">
         <h2 id="t-ativ">Registro de atividades</h2>
         <p v-if="!dados.atividades.length" class="tp-nota">Nada registrado ainda.</p>

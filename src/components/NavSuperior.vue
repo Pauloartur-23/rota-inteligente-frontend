@@ -199,7 +199,8 @@ onMounted(async () => {
           :aria-label="`Menu da conta (${sessao.usuario.nome})`"
           @click="menuAberto = !menuAberto"
         >
-          <span class="avatar">{{ iniciais }}</span>
+          <img v-if="sessao.usuario.foto" :src="sessao.usuario.foto" alt="" class="avatar foto-avatar" />
+          <span v-else class="avatar">{{ iniciais }}</span>
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" class="seta" :class="{ virada: menuAberto }">
             <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
           </svg>
@@ -207,14 +208,15 @@ onMounted(async () => {
         <Transition name="menu">
           <div v-if="menuAberto" role="menu" class="menu-conta">
             <div class="topo-menu">
-              <span class="avatar grande" aria-hidden="true">{{ iniciais }}</span>
+              <img v-if="sessao.usuario.foto" :src="sessao.usuario.foto" alt="" class="avatar grande foto-avatar" />
+              <span v-else class="avatar grande" aria-hidden="true">{{ iniciais }}</span>
               <div class="quem">
                 <strong>{{ sessao.usuario.nome }}</strong>
                 <span>{{ ROTULO_PERFIL[sessao.usuario.perfil] ?? sessao.usuario.perfil }}<template v-if="sessao.usuario.organizacao && sessao.usuario.organizacao.nome !== sessao.usuario.nome"> · {{ sessao.usuario.organizacao.nome }}</template></span>
               </div>
             </div>
             <RouterLink role="menuitem" to="/conta" class="item-menu">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" /></svg>
               Configurações
             </RouterLink>
             <div class="divisor" role="separator" />
@@ -272,6 +274,9 @@ nav::-webkit-scrollbar {
   color: #fff;
   font-size: 14px;
   font-weight: 700;
+}
+.foto-avatar {
+  object-fit: cover;
 }
 .avatar.grande {
   width: 48px;

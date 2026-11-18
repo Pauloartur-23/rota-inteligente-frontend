@@ -50,6 +50,7 @@ export const router = createRouter({
     ...[
       { path: '', name: 'transp-inicio', component: () => import('./views/transportadora/InicioView.vue') },
       { path: 'viagens', name: 'transp-viagens', component: () => import('./views/transportadora/ViagensView.vue') },
+      { path: 'viagens/:id', name: 'transp-viagem', component: () => import('./views/transportadora/ViagemMapaView.vue') },
       { path: 'motoristas', name: 'transp-motoristas', component: () => import('./views/transportadora/MembrosView.vue'), props: { perfil: 'motorista' } },
       { path: 'operadores', name: 'transp-operadores', component: () => import('./views/transportadora/MembrosView.vue'), props: { perfil: 'operador' } },
       { path: 'pedidos', name: 'transp-pedidos', component: () => import('./views/transportadora/PedidosView.vue') },

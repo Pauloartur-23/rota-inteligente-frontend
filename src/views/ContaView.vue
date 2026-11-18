@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Minha conta: quem sou eu, atalhos do meu perfil, meus dados, segurança (trocar senha) e sair.
+// Configurações (perfil): foto, quem sou eu, atalhos, meus dados e contato, segurança (trocar senha) e sair.
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
@@ -46,20 +46,58 @@ const atalhos = computed(() => [...(ATALHOS[u.value?.perfil ?? ''] ?? []), { to:
 
 // ---------- Dados ----------
 const nome = ref('')
-watch(u, (x) => (nome.value = x?.nome ?? ''), { immediate: true })
+const info = reactive({ telefone: '', cargo: '', cidade: '', sobre: '' })
+watch(
+  u,
+  (x) => {
+    nome.value = x?.nome ?? ''
+    Object.assign(info, { telefone: '', cargo: '', cidade: '', sobre: '', ...x?.info })
+  },
+  { immediate: true },
+)
 const salvandoNome = ref(false)
 const avisoDados = ref('')
 async function salvarNome() {
   salvandoNome.value = true
   avisoDados.value = ''
   try {
-    await sessao.renomear(nome.value.trim())
-    avisoDados.value = 'Nome atualizado.'
+    await sessao.atualizarPerfil({ nome: nome.value.trim(), ...info })
+    avisoDados.value = 'Dados salvos.'
   } catch (e) {
     avisoDados.value = (e as Error).message
   } finally {
     salvandoNome.value = false
   }
+}
+
+// ---------- Foto de perfil ----------
+// Reduz no navegador para 256 × 256 (corte quadrado do centro) e manda como JPEG pequeno
+const entradaFoto = ref<HTMLInputElement>()
+const avisoFoto = ref('')
+async function escolherFoto(e: Event) {
+  const arq = (e.target as HTMLInputElement).files?.[0]
+  ;(e.target as HTMLInputElement).value = ''
+  if (!arq) return
+  avisoFoto.value = ''
+  if (!arq.type.startsWith('image/')) {
+    avisoFoto.value = 'Escolha um arquivo de imagem.'
+    return
+  }
+  try {
+    const img = await createImageBitmap(arq)
+    const lado = Math.min(img.width, img.height)
+    const tela = document.createElement('canvas')
+    tela.width = tela.height = 256
+    tela.getContext('2d')!.drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 256, 256)
+    await sessao.atualizarPerfil({ foto: tela.toDataURL('image/jpeg', 0.85) })
+    avisoFoto.value = 'Foto atualizada.'
+  } catch (err) {
+    avisoFoto.value = (err as Error).message || 'Não deu para ler essa imagem.'
+  }
+}
+async function tirarFoto() {
+  await sessao.atualizarPerfil({ foto: null })
+  avisoFoto.value = 'Foto removida.'
 }
 
 // ---------- Segurança ----------
@@ -94,7 +132,16 @@ async function sair() {
     <div class="mx-auto flex max-w-[880px] flex-col gap-6 px-4 py-8">
       <!-- Quem sou -->
       <header class="flex flex-wrap items-center gap-5">
-        <span class="grid size-20 shrink-0 place-items-center rounded-full bg-tinta text-[28px] font-bold text-white" aria-hidden="true">{{ iniciais }}</span>
+        <div class="foto">
+          <img v-if="u.foto" :src="u.foto" alt="Sua foto de perfil" class="size-24 rounded-full object-cover" />
+          <span v-else class="grid size-24 shrink-0 place-items-center rounded-full bg-tinta text-[30px] font-bold text-white" aria-hidden="true">{{ iniciais }}</span>
+          <button type="button" class="trocar" :aria-label="u.foto ? 'Trocar a foto de perfil' : 'Pôr uma foto de perfil'" @click="entradaFoto?.click()">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-2">
+              <path d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <input ref="entradaFoto" type="file" accept="image/*" class="sr-only" tabindex="-1" @change="escolherFoto" />
+        </div>
         <div class="min-w-0 flex-1">
           <h1 class="truncate text-[28px] leading-tight font-bold">{{ u.nome }}</h1>
           <p class="truncate text-[15px] text-tinta-2">{{ u.email }}</p>
@@ -102,6 +149,12 @@ async function sair() {
             <span class="rounded-lg bg-tinta px-2.5 py-1 text-[12px] font-medium text-white">{{ PERFIS[u.perfil] ?? u.perfil }}</span>
             <span v-if="u.organizacao" class="rounded-lg bg-fundo-3 px-2.5 py-1 text-[12px] font-medium text-tinta-2">{{ u.organizacao.nome }}</span>
           </div>
+          <p v-if="u.info?.cargo || u.info?.cidade" class="mt-2 text-[14px] text-tinta-2">{{ [u.info?.cargo, u.info?.cidade].filter(Boolean).join(' · ') }}</p>
+          <p class="mt-2 flex flex-wrap items-center gap-3 text-[13px]">
+            <button type="button" class="underline" @click="entradaFoto?.click()">{{ u.foto ? 'Trocar foto' : 'Pôr foto' }}</button>
+            <button v-if="u.foto" type="button" class="underline text-tinta-2" @click="tirarFoto">Tirar foto</button>
+            <span v-if="avisoFoto" class="text-tinta-2" role="status">{{ avisoFoto }}</span>
+          </p>
         </div>
         <button class="botao-2" @click="sair">
           <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="fill-none stroke-current stroke-[1.8]">
@@ -133,7 +186,7 @@ async function sair() {
       <section class="rounded-xl border border-borda" aria-labelledby="t-dados">
         <div class="border-b border-borda p-5">
           <h2 id="t-dados" class="text-[18px] font-bold">Meus dados</h2>
-          <p class="text-[14px] text-tinta-2">O email é o seu login e só muda pelo porto.</p>
+          <p class="text-[14px] text-tinta-2">Nome, contato e um pouco sobre você. O email é o seu login e só muda pelo porto.</p>
         </div>
         <form class="grid gap-4 p-5 sm:grid-cols-2" @submit.prevent="salvarNome">
           <label class="flex flex-col gap-1.5 sm:col-span-2">
@@ -148,8 +201,24 @@ async function sair() {
             <span class="rotulo">Perfil</span>
             <input :value="PERFIS[u.perfil] ?? u.perfil" class="campo text-tinta-2" disabled />
           </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="rotulo">Telefone</span>
+            <input v-model="info.telefone" class="campo" type="tel" maxlength="30" autocomplete="tel" placeholder="(47) 99999-0000" />
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="rotulo">Cargo ou função</span>
+            <input v-model="info.cargo" class="campo" maxlength="80" placeholder="Ex.: Gerente de logística" />
+          </label>
+          <label class="flex flex-col gap-1.5 sm:col-span-2">
+            <span class="rotulo">Cidade</span>
+            <input v-model="info.cidade" class="campo" maxlength="120" autocomplete="address-level2" />
+          </label>
+          <label class="flex flex-col gap-1.5 sm:col-span-2">
+            <span class="rotulo">Sobre</span>
+            <textarea v-model="info.sobre" class="campo h-24 py-2" maxlength="500" placeholder="Uma frase sobre você ou sua empresa" />
+          </label>
           <div class="flex items-center gap-3 sm:col-span-2">
-            <button class="botao" :disabled="salvandoNome || !nome.trim() || nome.trim() === u.nome">{{ salvandoNome ? 'Salvando…' : 'Salvar' }}</button>
+            <button class="botao" :disabled="salvandoNome || !nome.trim()">{{ salvandoNome ? 'Salvando…' : 'Salvar dados' }}</button>
             <span v-if="avisoDados" class="text-[14px] text-tinta-2" role="status">{{ avisoDados }}</span>
           </div>
         </form>
@@ -187,3 +256,23 @@ async function sair() {
     </div>
   </main>
 </template>
+
+<style scoped>
+.foto {
+  position: relative;
+  flex-shrink: 0;
+}
+.trocar {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #000;
+  color: #fff;
+}
+</style>

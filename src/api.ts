@@ -255,6 +255,9 @@ export type Viagem = {
   clienteTipo: string
   clienteCidade: string
   capacidadeToneladas: number
+  pesoKg: number
+  comprimentoM: number
+  carrossel: boolean
   origem: string
   navio: { id: number; nome: string; tipoOperacao: 'exportacao' | 'importacao'; produto: string } | null
   toneladas: number

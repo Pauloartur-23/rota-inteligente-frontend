@@ -1,163 +1,163 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
-import { api, type Veiculo, type Viagem, type Viagens } from '../../api'
-import { ETAPAS, hora } from '../../status'
-import { podeGerir, useSessao } from '../../stores/sessao'
-import Janela from './Janela.vue'
+import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import { api, type Viagem, type Viagens } from '../../api'
+import { ETAPAS } from '../../status'
 import PaginaTransp from './PaginaTransp.vue'
 import SeloStatus from './SeloStatus.vue'
 import { useAtualizar } from './atualizar'
 
-// Transportes: os caminhões da transportadora na operação de hoje (onde está cada um) e a frota cadastrada.
-const { dados, erro, atualizar } = useAtualizar(
-  async () => {
-    const [v, frota] = await Promise.all([api.get<Viagens>('/transportadora/viagens'), api.get<Veiculo[]>('/transportadora/frota')])
-    return { ...v, frota }
-  },
-  { agora: '', viagens: [] as Viagem[], frota: [] as Veiculo[] },
-)
-const sessao = useSessao()
-const gere = computed(() => podeGerir(sessao.usuario))
+// Transportes: só os caminhões da transportadora e os dados de cada um (placa, motorista, capacidade, tamanho).
+const { dados, erro, carregando } = useAtualizar(() => api.get<Viagens>('/transportadora/viagens'), { agora: '', viagens: [] as Viagem[] })
+const caminhoes = computed(() => dados.value.viagens)
 
-const etapa = ref<string>('')
+const etapa = ref('')
 const busca = ref('')
-const etapaDe = (v: Viagem) => ETAPAS.find((e) => (e.status as readonly string[]).includes(v.status))
-const contagem = computed(() => Object.fromEntries(ETAPAS.map((e) => [e.id, dados.value.viagens.filter((v) => etapaDe(v)?.id === e.id).length])))
-const caminhoes = computed(() => {
+const etapaDe = (v: Viagem) => ETAPAS.find((e) => (e.status as readonly string[]).includes(v.status))?.id
+const contagem = computed(() => Object.fromEntries(ETAPAS.map((e) => [e.id, caminhoes.value.filter((v) => etapaDe(v) === e.id).length])))
+const lista = computed(() => {
   const q = busca.value.trim().toLowerCase()
-  return dados.value.viagens.filter(
-    (v) => (!etapa.value || etapaDe(v)?.id === etapa.value) && (!q || [v.placa, v.motorista, v.cliente, v.origem].some((s) => s.toLowerCase().includes(q))),
-  )
+  return caminhoes.value.filter((v) => (!etapa.value || etapaDe(v) === etapa.value) && (!q || [v.placa, v.motorista].some((s) => s.toLowerCase().includes(q))))
 })
-const capacidade = computed(() => dados.value.viagens.reduce((s, v) => s + v.capacidadeToneladas, 0))
-/** Onde o caminhão está, em uma linha. */
-function onde(v: Viagem) {
-  switch (etapaDe(v)?.id) {
-    case 'origem':
-      return v.status === 'liberado' ? `Em ${v.origem}, sai às ${hora(v.saidaSugerida)}` : `Em ${v.origem}, sem cota hoje`
-    case 'estrada':
-      return v.status === 'perdeu_vaga' ? 'Perdeu a janela' : `Na estrada, chega ${hora(v.chegadaPrevista)}`
-    case 'porto':
-      return `No porto desde ${hora(v.chegadaPatio)}`
-    default:
-      return `Concluída às ${hora(v.statusDesde)}`
-  }
-}
-
-// Frota cadastrada (fica guardada; a simulação ainda usa os caminhões de demonstração)
-const veiculo = reactive({ placa: '', tipo: 'Carreta graneleira', capacidadeToneladas: 37 })
-const msg = ref('')
-const falha = ref('')
-const cadastrando = ref(false)
-async function acao(fn: () => Promise<unknown>, ok: string) {
-  msg.value = falha.value = ''
-  try {
-    await fn()
-    msg.value = ok
-    await atualizar()
-  } catch (e) {
-    falha.value = (e as Error).message
-  }
-}
-const addVeiculo = () =>
-  acao(async () => {
-    await api.post('/transportadora/frota', veiculo)
-    veiculo.placa = ''
-    cadastrando.value = false
-  }, 'Veículo cadastrado.')
-const apagarVeiculo = (v: Veiculo) => confirm(`Apagar o veículo ${v.placa}?`) && acao(() => api.del(`/transportadora/frota/${v.id}`), `Veículo ${v.placa} apagado.`)
-const capacidadeFrota = computed(() => dados.value.frota.reduce((s, v) => s + v.capacidadeToneladas, 0))
+const metricas = computed(() => [
+  { rotulo: 'Caminhões', valor: caminhoes.value.length, destaque: true },
+  { rotulo: 'Capacidade total', valor: `${caminhoes.value.reduce((s, v) => s + v.capacidadeToneladas, 0).toLocaleString('pt-BR')} t` },
+  { rotulo: 'Com motorista', valor: caminhoes.value.filter((v) => v.motoristaId).length },
+  { rotulo: 'Em movimento', valor: caminhoes.value.filter((v) => etapaDe(v) === 'estrada' || etapaDe(v) === 'porto').length },
+])
 </script>
 
 <template>
-  <PaginaTransp titulo="Transportes" :sub="`${dados.viagens.length} caminhões na operação hoje · ${capacidade.toLocaleString('pt-BR')} t de capacidade`">
-    <template v-if="gere" #acoes>
-      <button type="button" class="tp-botao" @click="cadastrando = true">+ Cadastrar veículo</button>
-    </template>
+  <PaginaTransp titulo="Transportes" sub="Os caminhões da transportadora">
     <p v-if="erro" role="alert" class="tp-erro">{{ erro }}</p>
 
-    <section class="tp-secao" aria-labelledby="t-op">
-      <h2 id="t-op">Caminhões na operação</h2>
+    <dl class="tp-grade metricas" aria-label="Resumo da frota">
+      <div v-for="m in metricas" :key="m.rotulo" class="tp-metrica" :class="{ destaque: m.destaque }"><dt>{{ m.rotulo }}</dt><dd>{{ m.valor }}</dd></div>
+    </dl>
+
+    <div class="filtros">
       <div class="tp-chips" role="group" aria-label="Filtrar por etapa">
-        <button type="button" class="tp-chip" :aria-pressed="!etapa" @click="etapa = ''">Todos <span class="n">{{ dados.viagens.length }}</span></button>
+        <button type="button" class="tp-chip" :aria-pressed="!etapa" @click="etapa = ''">Todos <span class="n">{{ caminhoes.length }}</span></button>
         <button v-for="e in ETAPAS" :key="e.id" type="button" class="tp-chip" :aria-pressed="etapa === e.id" @click="etapa = etapa === e.id ? '' : e.id">
           {{ e.rotulo }} <span class="n">{{ contagem[e.id] }}</span>
         </button>
       </div>
-      <form class="tp-form" role="search" @submit.prevent>
-        <label class="tp-campo">Buscar <input v-model="busca" type="search" placeholder="Placa, motorista, cliente, cidade…" /></label>
-      </form>
-      <div v-if="caminhoes.length" class="tp-tabela">
-        <table>
-          <thead>
-            <tr><th>Placa</th><th>Status</th><th>Onde está</th><th>Motorista</th><th>Cliente</th><th>Capacidade</th><th>Rota</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="v in caminhoes" :key="v.id">
-              <td class="tp-mono">{{ v.placa }}</td>
-              <td><SeloStatus :status="v.status" /></td>
-              <td>{{ onde(v) }}</td>
-              <td :class="{ 'tp-fraco': !v.motoristaId }">{{ v.motoristaId ? v.motorista : 'Sem motorista' }}</td>
-              <td>{{ v.cliente }}</td>
-              <td class="tp-num">{{ v.capacidadeToneladas }} t</td>
-              <td class="tp-num">{{ v.distanciaKm ? `${Math.round(v.distanciaKm)} km` : '—' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p v-else class="tp-vazio">Nenhum caminhão nesta etapa.</p>
-    </section>
+      <label class="tp-campo busca">
+        <span class="sr-only">Buscar caminhão</span>
+        <input v-model="busca" type="search" placeholder="Placa ou motorista…" />
+      </label>
+    </div>
 
-    <section class="tp-secao" aria-labelledby="t-frota">
-      <h2 id="t-frota">Frota cadastrada <small>{{ dados.frota.length }} veículos · {{ capacidadeFrota.toLocaleString('pt-BR') }} t</small></h2>
-      <p class="tp-nota">Por enquanto a frota fica só cadastrada: a simulação do dia ainda usa os caminhões de demonstração.</p>
-      <p v-if="msg" role="status" class="tp-aviso">{{ msg }}</p>
-      <p v-if="falha && !cadastrando" role="alert" class="tp-erro">{{ falha }}</p>
-      <div v-if="!dados.frota.length" class="tp-vazio">
-        <p>Nenhum veículo cadastrado.</p>
-        <button v-if="gere" type="button" class="tp-botao" @click="cadastrando = true">+ Cadastrar o primeiro</button>
-      </div>
-      <div v-else class="tp-tabela">
-        <table>
-          <thead>
-            <tr><th>Placa</th><th>Tipo</th><th>Capacidade</th><th>Cadastrado em</th><th v-if="gere"><span class="sr-only">Ações</span></th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="v in dados.frota" :key="v.id">
-              <td class="tp-mono">{{ v.placa }}</td>
-              <td>{{ v.tipo }}</td>
-              <td class="tp-num">{{ v.capacidadeToneladas }} t</td>
-              <td class="tp-num">{{ new Date(v.criadoEm).toLocaleDateString('pt-BR') }}</td>
-              <td v-if="gere" class="direita">
-                <button type="button" class="tp-botao-linha peq" :aria-label="`Apagar o veículo ${v.placa}`" @click="apagarVeiculo(v)">Apagar</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <Janela v-model="cadastrando" titulo="Cadastrar veículo" sub="Placa no padrão antigo (ABC1234) ou Mercosul (ABC1D23).">
-        <form class="tp-form coluna" @submit.prevent="addVeiculo">
-          <label class="tp-campo">Placa <input v-model="veiculo.placa" required placeholder="ABC1D23" maxlength="8" autocapitalize="characters" /></label>
-          <label class="tp-campo">
-            Tipo
-            <select v-model="veiculo.tipo">
-              <option>Carreta graneleira</option>
-              <option>Bitrem graneleiro</option>
-              <option>Rodotrem</option>
-              <option>Caminhão truck</option>
-            </select>
-          </label>
-          <label class="tp-campo">Capacidade (t) <input v-model.number="veiculo.capacidadeToneladas" type="number" min="1" max="100" step="0.5" required /></label>
-          <p v-if="falha" role="alert" class="tp-erro">{{ falha }}</p>
-          <div><button class="tp-botao">Cadastrar veículo</button></div>
-        </form>
-      </Janela>
-    </section>
+    <p v-if="carregando" class="tp-nota">Carregando…</p>
+    <div v-else-if="!lista.length" class="tp-vazio"><p>Nenhum caminhão encontrado.</p></div>
+    <ul v-else class="caminhoes">
+      <li v-for="v in lista" :key="v.id">
+        <RouterLink :to="`/transportadora/viagens/${v.id}`" class="caminhao" :aria-label="`Caminhão ${v.placa}`">
+          <div class="placa-linha">
+            <span class="placa">{{ v.placa }}</span>
+            <SeloStatus :status="v.status" />
+          </div>
+          <p class="motorista" :class="{ 'tp-fraco': !v.motoristaId }">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20a7 7 0 0 1 14 0" /></svg>
+            {{ v.motoristaId ? v.motorista : 'Sem motorista' }}
+          </p>
+          <dl class="ficha">
+            <div><dt>Capacidade</dt><dd>{{ v.capacidadeToneladas }} t</dd></div>
+            <div><dt>Peso bruto</dt><dd>{{ (v.pesoKg / 1000).toLocaleString('pt-BR') }} t</dd></div>
+            <div><dt>Comprimento</dt><dd>{{ v.comprimentoM.toLocaleString('pt-BR') }} m</dd></div>
+            <div><dt>Viagens hoje</dt><dd>{{ v.carrossel ? 'Várias' : '1' }}</dd></div>
+          </dl>
+        </RouterLink>
+      </li>
+    </ul>
   </PaginaTransp>
 </template>
 
 <style scoped>
-.direita {
-  text-align: right;
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.busca {
+  flex: 0 1 280px;
+}
+.caminhoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.caminhao {
+  display: grid;
+  gap: 12px;
+  height: 100%;
+  padding: 18px;
+  border: 1px solid var(--color-borda);
+  border-radius: 16px;
+  background: var(--color-fundo);
+  color: inherit;
+  text-decoration: none;
+  transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+.caminhao:hover,
+.caminhao:focus-visible {
+  border-color: var(--color-tinta);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
+  transform: translateY(-2px);
+}
+.placa-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* placa no jeito da placa Mercosul: fundo branco, borda preta, faixa preta em cima */
+.placa {
+  padding: 6px 12px 4px;
+  border: 2px solid var(--color-tinta);
+  border-top-width: 7px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.motorista {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 500;
+}
+.motorista svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.ficha {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-borda);
+}
+.ficha dt {
+  color: var(--color-tinta-2);
+  font-size: 12px;
+}
+.ficha dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 </style>
