@@ -7,7 +7,6 @@ export const router = createRouter({
   routes: [
     { path: '/', redirect: '/mapa' },
     { path: '/mapa', name: 'mapa', component: () => import('./views/MapaView.vue') },
-    // Conta da triagem: só a página dela, sem as abas dos outros perfis (meta.soLogo)
-    { path: '/triagem/:id?', name: 'triagem', component: () => import('./views/TriagemView.vue'), meta: { soLogo: true } },
+    { path: '/triagem/:id?', name: 'triagem', component: () => import('./views/TriagemView.vue') },
   ],
 })
