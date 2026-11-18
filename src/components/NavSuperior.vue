@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Barra superior no estilo da Uber: marca, abas com ícone e sublinhado, e à direita atividade + conta.
 // Mapa, Porto, Terminal, Triagem e Cliente existem; as outras abas de perfil são placeholders. O ícone da conta leva ao login ou à conta.
-// Nas páginas da conta de triagem (meta.conta) a barra mostra só as abas dela.
+// Nas páginas de uma conta (meta.conta: triagem, cliente) a barra mostra só as abas dela (ABAS_DA_CONTA).
 import gsap from 'gsap'
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -15,6 +15,13 @@ const PERFIS = [
   { rotulo: 'Motorista', icone: 'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20a7.5 7.5 0 0 1 15 0' },
   { rotulo: 'Transportadora', icone: 'M2 7h11v9H2zM13 10h4.5l3.5 3.5V16h-8M6 19a2 2 0 1 0 0-.01M17 19a2 2 0 1 0 0-.01' },
 ]
+const ABAS_DA_CONTA: Record<string, { to: string; rotulo: string; icone: string }[]> = {
+  triagem: [
+    { to: '/triagem', rotulo: 'Triagem', icone: 'M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4' },
+    { to: '/triagem/vagas', rotulo: 'Vagas', icone: 'M3 5h8v14H3zM13 5h8v14h-8' },
+  ],
+  cliente: [{ to: '/cliente', rotulo: 'Pedido', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' }],
+}
 const AREAS = [
   { to: '/porto', rotulo: 'Porto', icone: 'M12 4v16M8 7h8M12 4a2 2 0 1 0 0-.01M5 13a7 7 0 0 0 14 0' },
   { to: '/terminal', rotulo: 'Terminal', icone: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6M2 20h20' },
@@ -54,14 +61,10 @@ onMounted(async () => {
     <span class="grid h-9 w-[104px] place-items-center rounded-lg border border-dashed border-borda text-[12px] font-medium text-tinta-3">Logo</span>
 
     <nav ref="abas" class="relative flex h-full items-stretch gap-2 overflow-x-auto" aria-label="Navegação principal">
-      <template v-if="rota.meta.conta === 'triagem'">
-        <RouterLink to="/triagem" class="aba" exact-active-class="ativa">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4" /></svg>
-          Triagem
-        </RouterLink>
-        <RouterLink to="/triagem/vagas" class="aba" exact-active-class="ativa">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h8v14H3zM13 5h8v14h-8" /></svg>
-          Vagas
+      <template v-if="ABAS_DA_CONTA[rota.meta.conta as string]">
+        <RouterLink v-for="a in ABAS_DA_CONTA[rota.meta.conta as string]" :key="a.to" :to="a.to" class="aba" exact-active-class="ativa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="a.icone" /></svg>
+          {{ a.rotulo }}
         </RouterLink>
       </template>
       <template v-else>
