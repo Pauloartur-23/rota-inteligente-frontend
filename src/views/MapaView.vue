@@ -12,7 +12,7 @@ import { api, type Caminhao, type Incidente, type LngLat } from '../api'
 import MapaBase from '../components/MapaBase.vue'
 import { camadasDosLocais, chaveDosLocais, marcadoresDaOperacao } from '../marcadores'
 import { chaveIds, COR_SEM_TRANSPORTADORA, coresDasTransportadoras, EM_VIAGEM, rgba, STATUS } from '../status'
-import { camadasDosCaminhoes } from '../caminhao3d'
+import { camadasDosCaminhoes, ehGrupo, ZOOM_AGRUPAR } from '../caminhao3d'
 import { usarMovimento } from '../movimento'
 import { useOperacao } from '../stores/operacao'
 
@@ -273,6 +273,8 @@ watch(
 )
 
 function aoClicar(info: PickingInfo) {
+  // grupo de caminhões de longe: aproxima nele até eles se separarem
+  if (ehGrupo(info.object)) return void mapa?.flyTo({ center: info.object.pos, zoom: Math.max(mapa.getZoom() + 2, ZOOM_AGRUPAR), duration: 800 })
   incidenteAberto.value = info.layer?.id === 'incidentes' && info.object ? (info.object as Incidente) : null
 }
 

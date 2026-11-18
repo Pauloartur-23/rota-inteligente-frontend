@@ -13,7 +13,7 @@ import { chaveIds, COR_SEM_TRANSPORTADORA, coresDasTransportadoras, ETAPAS, hora
 import { useSessao } from '../stores/sessao'
 import { useOperacao } from '../stores/operacao'
 import { camadasDosLocais, chaveDosLocais, marcadoresDaOperacao } from '../marcadores'
-import { camadasDosCaminhoes } from '../caminhao3d'
+import { camadasDosCaminhoes, ehGrupo, ZOOM_AGRUPAR } from '../caminhao3d'
 import { usarMovimento } from '../movimento'
 import MapaBase from './MapaBase.vue'
 
@@ -222,6 +222,8 @@ function abrir(c: Caminhao) {
 }
 
 function aoClicar(info: PickingInfo) {
+  // grupo de longe: aproxima nele até os caminhões se separarem
+  if (ehGrupo(info.object)) return void mapa?.flyTo({ center: info.object.pos, zoom: Math.max(mapa.getZoom() + 2, ZOOM_AGRUPAR), duration: 800 })
   const c = info.object as Caminhao | undefined
   if (c && 'placa' in c) {
     selecionado.value = c.id
