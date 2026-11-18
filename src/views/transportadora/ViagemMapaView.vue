@@ -14,6 +14,7 @@ import MapaBase from '../../components/MapaBase.vue'
 import { usarMovimento } from '../../movimento'
 import { chaveIds, hora, minutos } from '../../status'
 import { useOperacao } from '../../stores/operacao'
+import { podeGerir, useSessao } from '../../stores/sessao'
 import SeloStatus from './SeloStatus.vue'
 import { useAtualizar } from './atualizar'
 
@@ -141,6 +142,8 @@ const centralizar = () => {
 onBeforeUnmount(() => marcadores.forEach((m) => m.remove()))
 
 // ---------- Motorista ----------
+// o operador só põe motorista em viagem sem motorista; trocar ou tirar é da transportadora
+const podeMudar = computed(() => podeGerir(useSessao().usuario) || !v.value?.motoristaId)
 const escolhido = ref<number | null>(null)
 watch(v, (x) => x && (escolhido.value = x.motoristaId), { immediate: true })
 const msg = ref('')
@@ -208,11 +211,12 @@ const progresso = computed(() => Math.round((cam.value?.progresso ?? 0) * 100))
           </ol>
         </section>
 
-        <form class="tp-form atribuir" @submit.prevent="salvarMotorista">
+        <p v-if="!podeMudar" class="tp-nota">Motorista: <strong>{{ v.motorista }}</strong>. Só a transportadora troca o motorista de uma viagem.</p>
+        <form v-else class="tp-form atribuir" @submit.prevent="salvarMotorista">
           <label class="tp-campo">
             Motorista
             <select v-model="escolhido">
-              <option :value="null">Sem motorista</option>
+              <option :value="null" :disabled="!podeGerir(useSessao().usuario)">Sem motorista</option>
               <option v-for="m in dados.motoristas" :key="m.id" :value="m.id">{{ m.nome }}{{ m.dados.cnhCategoria ? ` · CNH ${m.dados.cnhCategoria}` : '' }}</option>
             </select>
           </label>

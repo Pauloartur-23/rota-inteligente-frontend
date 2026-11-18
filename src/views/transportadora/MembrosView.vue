@@ -17,6 +17,8 @@ const titulo = computed(() => nomes[props.perfil][0])
 const singular = computed(() => nomes[props.perfil][1])
 const sessao = useSessao()
 const gere = computed(() => podeGerir(sessao.usuario))
+// o operador só adiciona: cadastra motoristas, mas não reenvia acesso nem apaga
+const adiciona = computed(() => gere.value || (sessao.usuario?.perfil === 'operador' && props.perfil === 'motorista'))
 
 const { dados, erro: erroLista, carregando, atualizar } = useAtualizar(
   async () => {
@@ -138,9 +140,9 @@ const iniciais = (n: string) => n.split(' ').filter(Boolean).slice(0, 2).map((p)
 <template>
   <PaginaTransp
     :titulo="titulo"
-    :sub="gere ? `${total} cadastrados · o acesso de cada um chega por email` : 'Você está como operador: pode ver a equipe, mas só a transportadora cadastra, importa ou apaga.'"
+    :sub="gere ? `${total} cadastrados · o acesso de cada um chega por email` : `${total} cadastrados · como operador você pode cadastrar, mas não apagar nem reenviar acesso`"
   >
-    <template v-if="gere" #acoes>
+    <template v-if="adiciona" #acoes>
       <button type="button" class="tp-botao" @click="importando = true">Importar planilha</button>
       <button type="button" class="tp-botao" @click="cadastrando = true">+ Cadastrar {{ singular }}</button>
     </template>
@@ -158,7 +160,7 @@ const iniciais = (n: string) => n.split(' ').filter(Boolean).slice(0, 2).map((p)
       </form>
       <div v-if="!carregando && !lista.length" class="tp-vazio">
         <p>{{ busca ? 'Ninguém encontrado com essa busca.' : `Nenhum ${singular} cadastrado ainda.` }}</p>
-        <div v-if="gere && !busca" class="tp-acoes centro">
+        <div v-if="adiciona && !busca" class="tp-acoes centro">
           <button type="button" class="tp-botao" @click="cadastrando = true">+ Cadastrar</button>
           <button type="button" class="tp-botao" @click="importando = true">Importar planilha</button>
         </div>

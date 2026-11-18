@@ -61,7 +61,12 @@ export const router = createRouter({
       { path: 'transportes', name: 'transp-transportes', component: () => import('./views/transportadora/TransportesView.vue') },
       { path: 'clientes', name: 'transp-clientes', component: () => import('./views/transportadora/ClientesView.vue') },
       { path: 'clientes/:id', name: 'transp-cliente', component: () => import('./views/transportadora/ClienteView.vue') },
-    ].map((r) => ({ ...r, path: `/transportadora${r.path && '/' + r.path}`, meta: { perfis: ['transportadora', 'operador'] } })),
+    ].map((r) => ({
+      ...r,
+      path: `/transportadora${r.path && '/' + r.path}`,
+      // a página Operadores é só da transportadora; o resto o operador também vê
+      meta: { perfis: r.name === 'transp-operadores' ? ['transportadora'] : ['transportadora', 'operador'] },
+    })),
     { path: '/admin', redirect: '/porto/cadastros' },
     {
       path: '/porto',

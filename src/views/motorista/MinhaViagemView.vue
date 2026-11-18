@@ -198,7 +198,7 @@ const etapas = computed(() => {
 
         <section class="tp-cartao" aria-labelledby="t-avisos">
           <h2 id="t-avisos">Avisos da viagem</h2>
-          <p class="tp-nota">O que mudou na sua viagem hoje: terminal pausado ou de volta, horário de saída recalculado e vaga perdida. Quando aparecer um aviso, confira o horário acima antes de sair.</p>
+          <p class="tp-nota">O que mudou na sua viagem hoje: terminal pausado ou de volta, horário de saída recalculado, vaga perdida e os avisos de estrada que você marcou na Rota. Quando aparecer um aviso, confira o horário acima antes de sair.</p>
           <p v-if="!dados?.avisos.length" class="tp-nota"><strong>Nenhum aviso até agora.</strong></p>
           <ul v-else class="tp-lista">
             <li v-for="a in dados.avisos" :key="a.id"><strong class="tp-num">{{ hora(a.hora) }}</strong> {{ a.descricao }}</li>

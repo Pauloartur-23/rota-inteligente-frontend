@@ -15,7 +15,7 @@ const { dados, erro, atualizar } = useAtualizar(
   { alertas: [] as AlertaTransp[], motoristas: [] as Membro[] },
 )
 
-const TIPOS: Record<string, string> = { pausa: 'Terminal pausado', retomada: 'Terminal retomou', recalculo: 'Horário recalculado', perdeu_vaga: 'Vaga perdida' }
+const TIPOS: Record<string, string> = { pausa: 'Terminal pausado', retomada: 'Terminal retomou', recalculo: 'Horário recalculado', perdeu_vaga: 'Vaga perdida', via: 'Aviso na estrada' }
 const tipo = ref('')
 const contagem = computed(() => {
   const m: Record<string, number> = {}

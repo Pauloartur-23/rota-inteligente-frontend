@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api, type Membro, type Pedido, type Veiculo } from '../../api'
+import { podeGerir, useSessao } from '../../stores/sessao'
 import Janela from './Janela.vue'
 import PaginaTransp from './PaginaTransp.vue'
 import { useAtualizar } from './atualizar'
@@ -20,6 +21,7 @@ const { dados, erro, atualizar } = useAtualizar(
   { pedido: null as Pedido | null, motoristas: [] as Membro[], frota: [] as Veiculo[] },
 )
 const p = computed(() => dados.value.pedido)
+const gere = computed(() => podeGerir(useSessao().usuario)) // só a transportadora tira caminhão do pedido
 const pct = computed(() => (p.value ? Math.min(100, Math.round((p.value.dividido / p.value.toneladas) * 100)) : 0))
 // quantos caminhões ainda faltam, pela capacidade média da frota (ou 37 t, a carreta padrão)
 const capMedia = computed(() => (dados.value.frota.length ? dados.value.frota.reduce((s, v) => s + v.capacidadeToneladas, 0) / dados.value.frota.length : 37))
@@ -121,7 +123,7 @@ async function tirar(c: NonNullable<Pedido['cargas']>[number]) {
                 <td :class="{ 'tp-fraco': !c.motorista }">{{ c.motorista?.nome ?? 'Sem motorista' }}</td>
                 <td class="tp-num">{{ c.toneladas.toLocaleString('pt-BR') }} t</td>
                 <td class="tp-num">{{ c.data ? new Date(c.data).toLocaleDateString('pt-BR') : '—' }}</td>
-                <td class="direita"><button type="button" class="tp-botao peq" :aria-label="`Tirar o caminhão ${c.placa}`" @click="tirar(c)">Tirar</button></td>
+                <td class="direita"><button v-if="gere" type="button" class="tp-botao peq" :aria-label="`Tirar o caminhão ${c.placa}`" @click="tirar(c)">Tirar</button></td>
               </tr>
             </tbody>
           </table>

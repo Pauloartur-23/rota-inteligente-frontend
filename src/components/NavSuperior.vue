@@ -53,7 +53,8 @@ const TRANSPORTADORA = [
 ]
 const LINKS: Record<string, { para: string; rotulo: string; icone: string }[]> = {
   transportadora: TRANSPORTADORA,
-  operador: [{ para: '/operador', rotulo: 'Painel', icone: I.inicio }, ...TRANSPORTADORA.slice(1)],
+  // operador: sem Mapa e sem Operadores
+  operador: [{ para: '/operador', rotulo: 'Painel', icone: I.inicio }, ...TRANSPORTADORA.slice(1).filter((l) => l.para !== '/mapa' && l.para !== '/transportadora/operadores')],
   motorista: [
     { para: '/motorista', rotulo: 'Hoje', icone: I.inicio },
     { para: '/motorista/rota', rotulo: 'Rota', icone: I.mapa },

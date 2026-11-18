@@ -1,6 +1,8 @@
 <script setup lang="ts">
-// Rota do motorista: o mapa com a linha saindo de onde o caminhão está agora até o destino.
-// O trecho já rodado some (a linha encurta conforme ele anda). Ao lado: próximo destino, fila e horários.
+// Rota do motorista no jeito do Waze: o mapa segue o caminhão (centralizado e girando com ele) e a linha preta
+// sai de onde ele está até o destino, encurtando conforme anda. Se o motorista mexe no mapa, aparece
+// "Recentralizar". Botões marcam trânsito, acidente ou perigo no ponto em que ele está; os avisos de todos
+// aparecem no mapa por 2 horas.
 import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core'
 import { PathLayer } from '@deck.gl/layers'
 import type { MapboxOverlay } from '@deck.gl/mapbox'
@@ -38,7 +40,9 @@ type Resposta = {
     fila: Fila | null
   } | null
 }
+type AlertaVia = { id: number; tipo: 'transito' | 'acidente' | 'perigo'; lat: number; lng: number; criadoEm: string; meu: boolean }
 const { dados, erro, carregando } = useAtualizar(() => api.get<Resposta | null>('/motorista/viagem'), null)
+const { dados: alertas, atualizar: atualizarAlertas } = useAtualizar(() => api.get<AlertaVia[]>('/alertas-via'), [] as AlertaVia[])
 const v = computed(() => dados.value?.viagem ?? null)
 
 const op = useOperacao()
@@ -53,39 +57,32 @@ const zoom = ref(8.5)
 const movimento = usarMovimento(estado, zoom)
 const JA_NA_TRIAGEM: StatusCaminhao[] = ['no_patio', 'em_triagem', 'triado', 'chamado', 'descarregando']
 const dist2 = (a: LngLat, b: LngLat) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+const aqui = computed<LngLat | null>(() => {
+  void movimento.quadro.value // anda junto com o caminhão
+  return cam.value ? movimento.onde(cam.value).pos : null
+})
 
 /** O que falta andar: da posição atual, pelo resto da estrada, até o terminal. */
 const restante = computed<LngLat[]>(() => {
   const c = cam.value
-  if (!c || c.status === 'concluido' || c.status === 'retornando') return []
-  const aqui = movimento.onde(c).pos
-  void movimento.quadro.value // recalcula enquanto o caminhão anda
+  const p = aqui.value
+  if (!c || !p || c.status === 'concluido' || c.status === 'retornando') return []
   if (JA_NA_TRIAGEM.includes(c.status)) {
     if (!fim.value.length) return []
     let i = 0
-    fim.value.forEach((p, j) => dist2(p, aqui) < dist2(fim.value[i], aqui) && (i = j))
-    return [aqui, ...fim.value.slice(i + 1)]
+    fim.value.forEach((q, j) => dist2(q, p) < dist2(fim.value[i], p) && (i = j))
+    return [p, ...fim.value.slice(i + 1)]
   }
   if (!ida.value.length) return []
-  // ponto da estrada mais perto de onde o caminhão está, olhando só para frente do progresso
   const ini = Math.max(0, Math.floor(c.progresso * (ida.value.length - 1)) - 20)
   let i = ini
-  for (let j = ini; j < ida.value.length; j++) if (dist2(ida.value[j], aqui) < dist2(ida.value[i], aqui)) i = j
-  return [aqui, ...ida.value.slice(i + 1), ...fim.value]
+  for (let j = ini; j < ida.value.length; j++) if (dist2(ida.value[j], p) < dist2(ida.value[i], p)) i = j
+  return [p, ...ida.value.slice(i + 1), ...fim.value]
 })
-/** Km que faltam, pela soma dos trechos da linha restante. */
-const kmFaltam = computed(() => {
-  const r = restante.value
-  let km = 0
-  for (let i = 1; i < r.length; i++) {
-    const [a, b] = [r[i - 1], r[i]]
-    const dx = (b[0] - a[0]) * 111.32 * Math.cos(((a[1] + b[1]) / 2) * (Math.PI / 180))
-    const dy = (b[1] - a[1]) * 110.57
-    km += Math.hypot(dx, dy)
-  }
-  return km
-})
+const kmEntre = (a: LngLat, b: LngLat) => Math.hypot((b[0] - a[0]) * 111.32 * Math.cos(((a[1] + b[1]) / 2) * (Math.PI / 180)), (b[1] - a[1]) * 110.57)
+const kmFaltam = computed(() => restante.value.reduce((s, p, i, r) => (i ? s + kmEntre(r[i - 1], p) : s), 0))
 
+// ---------- Mapa ----------
 const LUZES = new LightingEffect({
   ambiente: new AmbientLight({ color: [255, 255, 255], intensity: 1.6 }),
   sol: new DirectionalLight({ color: [255, 250, 240], intensity: 2.4, direction: [1, 1, -2] }),
@@ -99,7 +96,8 @@ watchEffect(() => {
   const camadas = []
   if (restante.value.length > 1)
     camadas.push(
-      new PathLayer<LngLat[]>({ id: 'rota-restante', data: [restante.value], getPath: (d) => d, getColor: [0, 0, 0, 230], getWidth: 6, widthUnits: 'pixels', capRounded: true, jointRounded: true }),
+      new PathLayer<LngLat[]>({ id: 'rota-borda', data: [restante.value], getPath: (d) => d, getColor: [255, 255, 255, 255], getWidth: 11, widthUnits: 'pixels', capRounded: true, jointRounded: true }),
+      new PathLayer<LngLat[]>({ id: 'rota-restante', data: [restante.value], getPath: (d) => d, getColor: [0, 0, 0, 240], getWidth: 7, widthUnits: 'pixels', capRounded: true, jointRounded: true }),
     )
   if (c)
     camadas.push(
@@ -119,7 +117,39 @@ watchEffect(() => {
   overlay.setProps({ layers: camadas })
 })
 
-let marcadores: maplibregl.Marker[] = []
+// Câmera que segue o caminhão: centro na posição e o mapa gira para a frente dele ficar para cima
+const seguindo = ref(true)
+let rumoCamera: number | null = null
+watch([aqui, pronto], () => {
+  if (!seguindo.value || !mapa || !aqui.value || !cam.value) return
+  const alvo = movimento.onde(cam.value).rumo ?? cam.value.heading
+  // giro suave: anda 15% do caminho até o rumo novo, pelo lado mais curto
+  rumoCamera = rumoCamera == null ? alvo : rumoCamera + ((((alvo - rumoCamera) % 360) + 540) % 360 - 180) * 0.15
+  mapa.jumpTo({ center: aqui.value, bearing: rumoCamera })
+})
+function recentralizar() {
+  if (!mapa || !aqui.value) return
+  seguindo.value = true
+  mapa.easeTo({ center: aqui.value, zoom: 14.5, pitch: 55, bearing: rumoCamera ?? 0, duration: 800 })
+}
+function verRotaToda() {
+  const pts = restante.value
+  if (!mapa || pts.length < 2) return
+  seguindo.value = false
+  const lngs = pts.map((p) => p[0])
+  const lats = pts.map((p) => p[1])
+  mapa.fitBounds(
+    [
+      [Math.min(...lngs), Math.min(...lats)],
+      [Math.max(...lngs), Math.max(...lats)],
+    ],
+    { padding: 80, pitch: 30, bearing: 0, duration: 900 },
+  )
+}
+
+// Marcadores: triagem, terminal e os avisos da estrada
+let fixos: maplibregl.Marker[] = []
+let marcAlertas: maplibregl.Marker[] = []
 function ponto(lngLat: LngLat, texto: string, classe: string) {
   const el = document.createElement('div')
   el.className = `mk ${classe}`
@@ -127,42 +157,81 @@ function ponto(lngLat: LngLat, texto: string, classe: string) {
   el.querySelector('.mk-texto')!.textContent = texto
   return new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, -8] }).setLngLat(lngLat).addTo(mapa!)
 }
-let enquadrou = false
 watch(
-  () => [pronto.value, cam.value?.id, triagem.value?.id, terminal.value?.id],
+  () => [pronto.value, triagem.value?.id, terminal.value?.id],
   () => {
-    if (!mapa || !cam.value) return
-    marcadores.forEach((m) => m.remove())
-    marcadores = []
-    if (triagem.value) marcadores.push(ponto([triagem.value.lng, triagem.value.lat], triagem.value.nome, 'mk-patio'))
-    if (terminal.value) marcadores.push(ponto([terminal.value.lng, terminal.value.lat], `Destino · ${terminal.value.nome}`, 'mk-terminal'))
-    const pts = restante.value.length ? restante.value : [...ida.value, ...fim.value]
-    if (!enquadrou && pts.length) {
-      enquadrou = true
-      const lngs = pts.map((p) => p[0])
-      const lats = pts.map((p) => p[1])
-      mapa.fitBounds(
-        [
-          [Math.min(...lngs), Math.min(...lats)],
-          [Math.max(...lngs), Math.max(...lats)],
-        ],
-        { padding: 70, pitch: 40, duration: 0 },
-      )
-    }
+    if (!mapa) return
+    fixos.forEach((m) => m.remove())
+    fixos = []
+    if (triagem.value) fixos.push(ponto([triagem.value.lng, triagem.value.lat], triagem.value.nome, 'mk-patio'))
+    if (terminal.value) fixos.push(ponto([terminal.value.lng, terminal.value.lat], `Destino · ${terminal.value.nome}`, 'mk-terminal'))
   },
 )
+const TIPO = {
+  transito: { rotulo: 'Trânsito', icone: 'M3 17h18M5 17V9l3-4h8l3 4v8M7 13h2M15 13h2' },
+  acidente: { rotulo: 'Acidente', icone: 'M12 3l9 16H3zM12 10v4M12 17h.01' },
+  perigo: { rotulo: 'Perigo', icone: 'M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z' },
+} as const
+watch(
+  () => [pronto.value, alertas.value],
+  () => {
+    if (!mapa) return
+    marcAlertas.forEach((m) => m.remove())
+    marcAlertas = alertas.value.map((a) => {
+      const el = document.createElement('div')
+      el.className = 'alerta-via'
+      el.title = `${TIPO[a.tipo].rotulo} · ${hora(a.criadoEm)}`
+      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${TIPO[a.tipo].icone}"/></svg>`
+      return new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([a.lng, a.lat]).addTo(mapa!)
+    })
+  },
+  { deep: true },
+)
+
 function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
   mapa = m
   overlay = o
   overlay.setProps({ effects: [LUZES] })
   m.on('zoom', () => (zoom.value = m.getZoom()))
+  // o motorista mexeu no mapa com a mão: para de seguir até ele tocar em Recentralizar
+  const largou = (e: { originalEvent?: unknown }) => e.originalEvent && (seguindo.value = false)
+  m.on('dragstart', largou)
+  m.on('rotatestart', largou)
+  m.on('pitchstart', largou)
   zoom.value = m.getZoom()
+  m.jumpTo({ zoom: 14.5, pitch: 55 })
   pronto.value = true
 }
-const seguir = () => cam.value && mapa?.flyTo({ center: movimento.onde(cam.value).pos, zoom: Math.max(zoom.value, 12), duration: 1000 })
-onBeforeUnmount(() => marcadores.forEach((m) => m.remove()))
+onBeforeUnmount(() => [...fixos, ...marcAlertas].forEach((m) => m.remove()))
+
+// ---------- Avisar na estrada ----------
+const avisando = ref<string | null>(null)
+const msgAviso = ref('')
+let timerMsg: number | undefined
+async function avisar(tipo: AlertaVia['tipo']) {
+  if (!aqui.value) return
+  avisando.value = tipo
+  try {
+    await api.post('/motorista/alertas', { tipo, lat: aqui.value[1], lng: aqui.value[0] })
+    msgAviso.value = `${TIPO[tipo].rotulo} avisado aqui. Obrigado!`
+    await atualizarAlertas()
+  } catch (e) {
+    msgAviso.value = (e as Error).message
+  } finally {
+    avisando.value = null
+    clearTimeout(timerMsg)
+    timerMsg = window.setTimeout(() => (msgAviso.value = ''), 3500)
+  }
+}
+const meus = computed(() => alertas.value.filter((a) => a.meu))
+async function tirarAviso(a: AlertaVia) {
+  await api.del(`/motorista/alertas/${a.id}`).catch(() => {})
+  await atualizarAlertas()
+}
 
 const proximo = computed(() => (cam.value && JA_NA_TRIAGEM.includes(cam.value.status) ? terminal.value?.nome : triagem.value?.nome) ?? 'pátio de triagem')
+const chegada = computed(() => (v.value ? hora(v.value.saidaReal ? v.value.chegadaPrevista : v.value.saidaSugerida) : '—'))
+const detalhes = ref(false)
 </script>
 
 <template>
@@ -175,83 +244,299 @@ const proximo = computed(() => (cam.value && JA_NA_TRIAGEM.includes(cam.value.st
     </div>
   </PaginaTransp>
 
-  <div v-else class="rota sem-barra">
-    <aside class="lado sem-barra" aria-label="Informações da rota">
-      <header>
-        <p class="rotulo">Próximo destino</p>
-        <h1>{{ proximo }}</h1>
-        <SeloStatus :status="v.status" />
-      </header>
-
-      <section class="hero">
-        <div class="par">
-          <div>
-            <p class="r">Faltam</p>
-            <p class="grande tp-num">{{ restante.length > 1 ? `${Math.round(kmFaltam)} km` : '—' }}</p>
-          </div>
-          <div>
-            <p class="r">{{ v.saidaReal ? 'Chegada prevista' : 'Saia às' }}</p>
-            <p class="grande tp-num">{{ hora(v.saidaReal ? v.chegadaPrevista : v.saidaSugerida) }}</p>
-          </div>
-        </div>
-        <p class="r">A linha preta é o que falta: ela encurta conforme você anda.</p>
-      </section>
-
-      <section v-if="v.fila" class="fila">
-        <span class="num tp-num">{{ v.fila.naTriagem ?? v.fila.posicao }}º</span>
-        <span>{{ v.fila.naTriagem ? `na fila da triagem, de ${v.fila.esperandoNaTriagem}` : `na fila do terminal, de ${v.fila.total} caminhões` }}</span>
-      </section>
-
-      <dl class="tp-dados">
-        <div><dt>Caminhão</dt><dd class="tp-mono">{{ v.placa }}</dd></div>
-        <div><dt>Saiu de</dt><dd>{{ v.origem }}</dd></div>
-        <div><dt>Triagem</dt><dd>{{ triagem?.nome ?? '—' }}</dd></div>
-        <div><dt>Terminal</dt><dd>{{ v.terminal.nome }}</dd></div>
-        <div><dt>Janela no terminal</dt><dd class="tp-num">{{ v.janelaInicio ? `${hora(v.janelaInicio)}–${hora(v.janelaFim)}` : '—' }}</dd></div>
-        <div><dt>Rota toda</dt><dd class="tp-num">{{ v.distanciaKm ? `${Math.round(v.distanciaKm)} km` : '—' }}<template v-if="v.tempoComTransitoMin"> · {{ minutos(v.tempoComTransitoMin) }}</template></dd></div>
-        <div v-if="v.atrasoTransitoMin"><dt>Atraso por trânsito</dt><dd class="tp-num">{{ minutos(v.atrasoTransitoMin) }}</dd></div>
-      </dl>
-      <RouterLink to="/motorista" class="tp-link">← Voltar para Hoje</RouterLink>
-    </aside>
-
+  <div v-else class="nav">
     <section class="mapa" aria-label="Mapa da rota">
       <MapaBase :centro="[-48.745, -26.272]" :zoom="8.5" @pronto="aoFicarPronto" />
-      <button v-if="cam" type="button" class="tp-botao seguir" @click="seguir">Onde estou</button>
+
+      <!-- Faixa de navegação -->
+      <div class="faixa" aria-live="polite">
+        <div class="destino">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 18-7-4-7 4z" /></svg>
+          <div>
+            <p class="r">Siga para</p>
+            <p class="lugar">{{ proximo }}</p>
+          </div>
+        </div>
+        <div class="nums">
+          <div><span class="tp-num">{{ restante.length > 1 ? Math.round(kmFaltam) : '—' }}</span><small>km</small></div>
+          <div><span class="tp-num">{{ chegada }}</span><small>{{ v.saidaReal ? 'chegada' : 'saída' }}</small></div>
+          <div v-if="v.fila"><span class="tp-num">{{ v.fila.naTriagem ?? v.fila.posicao }}º</span><small>na fila</small></div>
+        </div>
+      </div>
+
+      <!-- Controles da câmera -->
+      <div class="camera">
+        <button v-if="!seguindo" type="button" class="tp-botao" @click="recentralizar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" /></svg>
+          Recentralizar
+        </button>
+        <button type="button" class="tp-botao" @click="verRotaToda">Ver rota toda</button>
+      </div>
+
+      <!-- Avisar na estrada -->
+      <div class="avisar" role="group" aria-label="Avisar na estrada">
+        <button v-for="(t, k) in TIPO" :key="k" type="button" class="redondo" :disabled="!!avisando || !aqui" :aria-label="`Avisar ${t.rotulo.toLowerCase()} aqui`" @click="avisar(k)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="t.icone" /></svg>
+          <span>{{ t.rotulo }}</span>
+        </button>
+      </div>
+      <p v-if="msgAviso" class="toast" role="status">{{ msgAviso }}</p>
+
       <div v-if="!estado" class="carregando"><p class="tp-nota">Carregando o mapa…</p></div>
     </section>
+
+    <!-- Detalhes (lateral no computador, gaveta no celular) -->
+    <aside class="lado" :class="{ aberto: detalhes }" aria-label="Detalhes da viagem">
+      <button type="button" class="puxador" :aria-expanded="detalhes" @click="detalhes = !detalhes">
+        {{ detalhes ? 'Esconder detalhes' : 'Detalhes da viagem' }}
+      </button>
+      <div class="conteudo">
+        <header>
+          <h1>{{ v.terminal.nome }}</h1>
+          <SeloStatus :status="v.status" />
+        </header>
+        <dl class="tp-dados">
+          <div><dt>Caminhão</dt><dd class="tp-mono">{{ v.placa }}</dd></div>
+          <div><dt>Saiu de</dt><dd>{{ v.origem }}</dd></div>
+          <div><dt>Triagem</dt><dd>{{ triagem?.nome ?? '—' }}</dd></div>
+          <div><dt>Janela no terminal</dt><dd class="tp-num">{{ v.janelaInicio ? `${hora(v.janelaInicio)}–${hora(v.janelaFim)}` : '—' }}</dd></div>
+          <div><dt>Rota toda</dt><dd class="tp-num">{{ v.distanciaKm ? `${Math.round(v.distanciaKm)} km` : '—' }}<template v-if="v.tempoComTransitoMin"> · {{ minutos(v.tempoComTransitoMin) }}</template></dd></div>
+          <div v-if="v.atrasoTransitoMin"><dt>Atraso por trânsito</dt><dd class="tp-num">{{ minutos(v.atrasoTransitoMin) }}</dd></div>
+          <div v-if="v.fila"><dt>Fila</dt><dd>{{ v.fila.naTriagem ? `${v.fila.naTriagem}º na triagem` : `${v.fila.posicao}º de ${v.fila.total} no terminal` }}</dd></div>
+        </dl>
+        <section>
+          <h2>Seus avisos na estrada</h2>
+          <p v-if="!meus.length" class="tp-nota">Viu trânsito, acidente ou perigo? Toque no botão do mapa: o aviso fica no ponto onde você está por 2 horas e a transportadora fica sabendo.</p>
+          <ul v-else class="tp-lista">
+            <li v-for="a in meus" :key="a.id" class="meu">
+              <span><strong>{{ TIPO[a.tipo].rotulo }}</strong> · {{ hora(a.criadoEm) }}</span>
+              <button type="button" class="tp-link" @click="tirarAviso(a)">Tirar</button>
+            </li>
+          </ul>
+        </section>
+        <RouterLink to="/motorista" class="tp-link">← Voltar para Hoje</RouterLink>
+      </div>
+    </aside>
   </div>
 </template>
 
 <style src="../transportadora/padrao.css"></style>
 <style scoped>
-.rota {
+.nav {
+  position: relative;
   display: flex;
   min-height: 0;
-  flex-direction: column;
-  gap: 16px;
-  padding: 16px;
-  overflow-y: auto;
+  overflow: hidden;
 }
-@media (min-width: 1024px) {
-  .rota {
-    flex-direction: row;
-    gap: 20px;
-    overflow: hidden;
-  }
+.mapa {
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }
-.lado {
+/* faixa preta no topo, como a instrução do Waze */
+.faixa {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  max-width: 720px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #1f1f1f 0%, #000 100%);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+  color: #fff;
+}
+.destino {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.destino svg {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  fill: #fff;
+}
+.destino p {
+  margin: 0;
+}
+.r {
+  color: #bdbdbd;
+  font-size: 12px;
+}
+.lugar {
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nums {
+  display: flex;
+  gap: 18px;
+}
+.nums div {
   display: grid;
-  align-content: start;
-  gap: 16px;
-  width: 100%;
-  max-height: 100%;
+  justify-items: center;
+}
+.nums span {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.nums small {
+  color: #bdbdbd;
+  font-size: 11px;
+}
+.camera {
+  position: absolute;
+  left: 12px;
+  bottom: 24px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.camera svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.avisar {
+  position: absolute;
+  right: 12px;
+  bottom: 24px;
+  z-index: 5;
+  display: grid;
+  gap: 10px;
+}
+.redondo {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 68px;
+  padding: 10px 0 8px;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
+  color: #000;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.redondo:hover {
+  transform: translateY(-2px);
+}
+.redondo:active {
+  transform: scale(0.95);
+}
+.redondo:disabled {
+  opacity: 0.5;
+}
+.redondo svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  z-index: 6;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #000;
+  color: #fff;
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+.carregando {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.8);
+}
+
+/* Detalhes: lateral fixa no computador, gaveta que sobe no celular */
+.lado {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  max-height: 70%;
   overflow-y: auto;
+  border-radius: 20px 20px 0 0;
+  background: #fff;
+  box-shadow: 0 -10px 30px rgb(0 0 0 / 0.15);
+  transform: translateY(calc(100% - 48px));
+  transition: transform 0.3s ease;
   font-size: 14px;
+}
+.lado.aberto {
+  transform: none;
+}
+.puxador {
+  width: 100%;
+  height: 48px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.conteudo {
+  display: grid;
+  gap: 16px;
+  padding: 0 16px 20px;
 }
 @media (min-width: 1024px) {
   .lado {
-    width: 380px;
+    position: static;
+    width: 360px;
+    max-height: none;
     flex-shrink: 0;
+    border-radius: 0;
+    box-shadow: none;
+    border-left: 1px solid var(--color-borda);
+    transform: none;
+  }
+  .puxador {
+    display: none;
+  }
+  .conteudo {
+    padding: 20px;
+  }
+  .camera,
+  .avisar {
+    bottom: 24px;
+  }
+}
+@media (max-width: 1023px) {
+  .camera,
+  .avisar,
+  .toast {
+    bottom: 64px;
   }
 }
 header {
@@ -261,77 +546,42 @@ header {
 }
 header h1 {
   margin: 0;
-  font-size: 28px;
-  line-height: 1.15;
+  font-size: 22px;
 }
-.rotulo {
-  margin: 0;
-  color: var(--color-tinta-2);
+h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
 }
-.hero {
-  display: grid;
-  gap: 10px;
-  padding: 20px;
-  border-radius: 16px;
-  background: linear-gradient(180deg, #1f1f1f 0%, #000 100%);
-  color: #fff;
-}
-.hero p {
-  margin: 0;
-}
-.hero .r {
-  color: #bdbdbd;
-  font-size: 13px;
-}
-.par {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.grande {
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.05;
-}
-.fila {
+.meu {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 2px solid var(--color-tinta);
-  border-radius: 14px;
-}
-.fila .num {
-  font-size: 34px;
-  font-weight: 800;
+  justify-content: space-between;
+  gap: 8px;
 }
 .tp-link {
   justify-self: start;
 }
-.mapa {
-  position: relative;
-  min-height: 60vh;
-  flex: 1;
-  overflow: hidden;
-  border-radius: 12px;
-}
-@media (min-width: 1024px) {
-  .mapa {
-    min-height: 0;
-  }
-}
-.seguir {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 5;
-}
-.carregando {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
+</style>
+
+<style>
+/* marcador de aviso na estrada (DOM do MapLibre, fora do escopo do componente) */
+.alerta-via {
   display: grid;
   place-items: center;
-  background: rgb(255 255 255 / 0.8);
+  width: 34px;
+  height: 34px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #000;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.3);
+}
+.alerta-via svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 </style>
