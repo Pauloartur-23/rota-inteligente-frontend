@@ -148,7 +148,7 @@ const camadas = computed(() => {
     )
   }
   out.push(
-    ...camadasDosLocais(e, 'fila'),
+    ...camadasDosLocais(e, 'fila', zoom.value),
     // disco só de perto, tamanho pelo zoom e (teste) baú na cor da transportadora: caminhao3d.ts
     ...camadasDosCaminhoes({
       prefixo: 'fila',

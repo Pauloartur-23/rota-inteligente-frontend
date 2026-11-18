@@ -97,6 +97,27 @@ export function marcadoresDaOperacao(mapa: maplibregl.Map, e: EstadoMapa, mostra
 export const MODELO_PORTO = '/models/porto-low-poly.glb'
 const TAMANHO_PORTO = 50
 const PX_MIN_PORTO = 6
+const LARGURA_PORTO = 10 // unidades do modelo
+
+/**
+ * Escala de cada modelo do porto/terminal para um não cobrir o outro (o porto e o terminal do seed ficam a 500 m):
+ * distância até o mais próximo ÷ largura do modelo na tela neste zoom, entre 0,3 e 1. Sozinho, tamanho normal.
+ */
+function escalasDosPortos(pts: { lat: number; lng: number }[], zoom: number) {
+  const R = Math.PI / 180
+  const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+    const h = Math.sin(((b.lat - a.lat) * R) / 2) ** 2 + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.sin(((b.lng - a.lng) * R) / 2) ** 2
+    return 12742 * Math.asin(Math.sqrt(h))
+  }
+  const mpp = (40075016.686 * Math.cos(-26.3 * R)) / (512 * 2 ** zoom) // metros por pixel
+  const larguraKm = (LARGURA_PORTO * Math.max(TAMANHO_PORTO / mpp, PX_MIN_PORTO) * mpp) / 1000
+  return new Map(
+    pts.map((p) => {
+      const perto = Math.min(Infinity, ...pts.filter((o) => o !== p).map((o) => km(p, o)))
+      return [p, Math.min(1, Math.max(0.3, perto / (larguraKm * 1.05)))]
+    }),
+  )
+}
 
 /** Luz de dia para os materiais PBR dos modelos 3D (sem ela saem pretos). Use em `effects` do overlay. */
 export const LUZES = new LightingEffect({
@@ -108,7 +129,9 @@ export const LUZES = new LightingEffect({
  * Camadas do deck.gl dos locais: a cerca de cada triagem e o 2º trecho do trajeto (triagem → terminal).
  * O 1º trecho (origem → triagem) é a rota de cada caminhão, desenhada por quem usa.
  */
-export function camadasDosLocais(e: EstadoMapa, prefixo = 'locais') {
+export function camadasDosLocais(e: EstadoMapa, prefixo = 'locais', zoom = 9) {
+  const portos = [e.porto, ...e.terminais]
+  const escala = escalasDosPortos(portos, zoom)
   return [
     new ScatterplotLayer<Triagem>({
       id: `${prefixo}-cercas`,
@@ -134,10 +157,15 @@ export function camadasDosLocais(e: EstadoMapa, prefixo = 'locais') {
     }),
     new ScenegraphLayer<{ lat: number; lng: number }>({
       id: `${prefixo}-portos-3d`,
-      data: [e.porto, ...e.terminais],
+      data: portos,
       scenegraph: MODELO_PORTO,
       getPosition: (p) => [p.lng, p.lat, 0],
       getOrientation: [0, 0, 90], // glTF é Y para cima: roll 90 deixa em pé
+      getScale: (p) => {
+        const s = escala.get(p) ?? 1
+        return [s, s, s]
+      },
+      updateTriggers: { getScale: zoom },
       sizeScale: TAMANHO_PORTO,
       sizeMinPixels: PX_MIN_PORTO,
       _lighting: 'pbr',

@@ -48,7 +48,7 @@ function montarCamadas() {
   const cams = e.caminhoes
   const out = []
 
-  out.push(...camadasDosLocais(e)) // cerca de cada triagem e o trecho triagem → terminal
+  out.push(...camadasDosLocais(e, 'locais', zoom.value)) // cerca de cada triagem e o trecho triagem → terminal
 
   if (camadas.br280 && e.br280.length) {
     out.push(

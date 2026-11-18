@@ -134,18 +134,20 @@ export function usarMovimento(estado: Ref<EstadoMapa | null>, zoom: Ref<number>)
     const z = zoom.value
     const mpp = (40075016.686 * Math.cos(-26.3 * RAD)) / (512 * 2 ** z) // metros por pixel na região
     const comprimentoKm = (COMPRIMENTO_M * Math.max(1 / mpp, pxPorMetro(z)) * mpp) / 1000 // caminhão na tela, em km
-    const visiveis: { c: Caminhao; pos: LngLat }[] = []
+    const visiveis: { c: Caminhao; pos: LngLat; rumo: number | null }[] = []
     for (const c of e.caminhoes) {
       const a = anim.get(c.id)
       const cam = a && caminhos.get(a.chave)
       const d = a && cam && cam.path.length > 1 ? noCaminho(cam.path, cam.acc, progresso(a, agora)) : { pos: [c.lng, c.lat] as LngLat, rumo: null }
       desenho.set(c.id, d)
-      if (!FORA_DO_MAPA.has(c.status)) visiveis.push({ c, pos: d.pos })
+      if (!FORA_DO_MAPA.has(c.status)) visiveis.push({ c, pos: d.pos, rumo: d.rumo })
     }
-    // vizinho mais perto na tela (só entre os que aparecem): encolhe até caber
+    // vizinho mais perto na tela (só entre os que aparecem): encolhe até caber. Quem vem no sentido contrário não
+    // conta: os dois só se cruzam (senão encolhiam cada vez mais até se cruzar e voltavam de repente)
+    const contrario = (a: number | null, b: number | null) => a !== null && b !== null && Math.abs((((a - b) % 360) + 540) % 360 - 180) > 90
     for (const v of visiveis) {
       let perto = Infinity
-      for (const o of visiveis) if (o !== v) perto = Math.min(perto, distKm(v.pos, o.pos))
+      for (const o of visiveis) if (o !== v && !contrario(v.rumo, o.rumo)) perto = Math.min(perto, distKm(v.pos, o.pos))
       escalas.set(v.c.id, Math.min(1, Math.max(ESCALA_MIN, perto / (comprimentoKm * ESPACO))))
     }
   }
