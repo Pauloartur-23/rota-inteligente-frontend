@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Página da conta de triagem: as vagas de atendimento (liberar, pausar, indisponível), a fila no pátio e quem está chegando.
+// Página da conta de triagem: as vagas de atendimento (chamar, liberar, pausar, indisponível) e uma lista só com quem já chegou e quem está a caminho.
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, type Caminhao, type EstadoVaga } from '../api'
@@ -84,7 +84,7 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
 
         <section class="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Resumo">
           <div class="rounded-xl bg-fundo p-4">
-            <p class="rotulo">Na fila</p>
+            <p class="rotulo">Aguardando vaga</p>
             <p class="num text-[28px] font-bold">{{ naFila.length }}</p>
           </div>
           <div class="rounded-xl bg-fundo p-4">
@@ -92,7 +92,7 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
             <p class="num text-[28px] font-bold">{{ emAtendimento.length }}<span class="text-[16px] font-medium text-tinta-3"> de {{ ativas }} vagas ativas</span></p>
           </div>
           <div class="rounded-xl bg-fundo p-4">
-            <p class="rotulo">Chegando</p>
+            <p class="rotulo">A caminho</p>
             <p class="num text-[28px] font-bold">{{ chegando.length }}</p>
           </div>
           <div class="rounded-xl bg-fundo p-4">
@@ -142,7 +142,7 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
 
               <template v-else-if="v.situacao === 'livre'">
                 <p class="text-[14px] text-tinta-3">
-                  {{ naFila.length ? `${naFila.length} ${naFila.length === 1 ? 'caminhão esperando' : 'caminhões esperando'} no pátio. O próximo é ${naFila[0].placa}.` : 'Ninguém esperando no pátio.' }}
+                  {{ naFila.length ? `${naFila.length} aguardando vaga. O próximo é ${naFila[0].placa}.` : 'Ninguém aguardando vaga.' }}
                 </p>
                 <button type="button" class="botao mt-auto h-12 w-full text-[16px]" :disabled="!naFila.length || enviando === `v${v.i}`" @click="chamar(v.i)">
                   {{ enviando === `v${v.i}` ? 'Chamando…' : 'Chamar próximo' }}
@@ -171,14 +171,23 @@ const marcar = (i: number, estado: EstadoVaga) => enviar(`v${i}`, `/triagens/${t
 
         <section aria-labelledby="t-chegando" class="rounded-xl bg-fundo p-4">
             <h2 id="t-chegando" class="mb-1 text-[18px] font-bold">Chegando</h2>
-            <p class="mb-3 text-[13px] text-tinta-3">Caminhões com cota para esta triagem que ainda não entraram no pátio.</p>
-            <p v-if="!chegando.length" class="py-6 text-center text-[14px] text-tinta-3">Nenhum caminhão a caminho.</p>
+            <p class="mb-3 text-[13px] text-tinta-3">Primeiro quem já chegou e aguarda vaga (na ordem de chegada), depois quem está a caminho.</p>
+            <p v-if="!naFila.length && !chegando.length" class="py-6 text-center text-[14px] text-tinta-3">Nenhum caminhão chegando.</p>
             <ul v-else class="divide-y divide-borda">
+              <li v-for="(c, i) in naFila" :key="c.id" class="num flex items-center gap-3 py-2.5 text-[14px]">
+                <span class="grid size-7 shrink-0 place-items-center rounded-full bg-tinta text-[13px] font-bold text-white">{{ i + 1 }}</span>
+                <span class="font-mono font-bold">{{ c.placa }}</span>
+                <span class="min-w-0 flex-1 truncate text-tinta-2">{{ empresa(c.empresaId) }}</span>
+                <span class="text-right">
+                  <span class="block font-medium">Chegou {{ hora(c.horaChegadaPatio) }}</span>
+                  <span class="block text-[12px] text-tinta-3">aguardando vaga há {{ desde(c.horaChegadaPatio) }}</span>
+                </span>
+              </li>
               <li v-for="{ c, chegada } in chegando" :key="c.id" class="num flex items-center gap-3 py-2.5 text-[14px]">
                 <span class="font-mono font-bold">{{ c.placa }}</span>
                 <span class="min-w-0 flex-1 truncate text-tinta-2">{{ empresa(c.empresaId) }}</span>
                 <span class="text-right">
-                  <span class="block">{{ chegada ? `Chega ${hora(chegada)}` : c.status === 'no_patio' ? 'Entrando na cerca' : '—' }}</span>
+                  <span class="block">{{ chegada ? `Chega ${hora(chegada)}` : c.status === 'no_patio' ? 'Chegando agora' : '—' }}</span>
                   <span class="block text-[12px] text-tinta-3">
                     {{ c.status === 'liberado' ? `Sai ${hora(c.cota?.horaSaidaSugerida)}` : c.status === 'atrasado' ? 'Atrasado' : 'Na estrada' }} · janela {{ hora(c.cota?.janelaInicio) }}
                   </span>
