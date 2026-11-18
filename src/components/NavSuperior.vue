@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Barra superior no estilo da Uber: marca, abas com ícone e sublinhado, e à direita atividade + conta.
 // Mapa, Porto, Terminal, Triagem e Cliente existem; as outras abas de perfil são placeholders. O ícone da conta leva ao login ou à conta.
-// Nas páginas de uma conta (meta.conta: triagem, cliente) a barra mostra só as abas dela (ABAS_DA_CONTA).
+// Nas páginas de uma conta (meta.conta: terminal, triagem, cliente) a barra mostra só as abas dela (ABAS_DA_CONTA).
 import gsap from 'gsap'
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -19,6 +19,11 @@ const ABAS_DA_CONTA: Record<string, { to: string; rotulo: string; icone: string 
   triagem: [
     { to: '/triagem', rotulo: 'Triagem', icone: 'M4 6h16M4 12h10M4 18h6M17 14l2 2 3-4' },
     { to: '/triagem/vagas', rotulo: 'Vagas', icone: 'M3 5h8v14H3zM13 5h8v14h-8' },
+  ],
+  terminal: [
+    { to: '/terminal', rotulo: 'Terminal', icone: 'M4 20V9l8-5 8 5v11M9 20v-6h6v6M2 20h20' },
+    { to: '/terminal/cotas', rotulo: 'Cotas e imprevistos', icone: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
+    { to: '/terminal/pedidos', rotulo: 'Pedidos e navios', icone: 'M3 17h18l-2 4H5zM6 17V9h12v8M9 9V5h6v4' },
   ],
   cliente: [{ to: '/cliente', rotulo: 'Cliente', icone: 'M4 8h16v12H4zM8 8V5h8v3M4 13h16' }],
 }

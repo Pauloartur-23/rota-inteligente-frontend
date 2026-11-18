@@ -60,11 +60,12 @@ export const router = createRouter({
     {
       path: '/terminal',
       component: PainelLayout,
-      props: { titulo: 'Terminal', subtitulo: 'Operação do terminal', links: TERMINAL, escolherTerminal: true },
-      meta: { perfis: ['terminal', 'admin'] },
-      redirect: '/terminal/fila',
+      // Conta do terminal: sem lateral, as seções são abas na barra de cima (meta.conta); a 1ª página é "Terminal"
+      props: { titulo: 'Terminal', subtitulo: 'Operação do terminal', links: TERMINAL, semLateral: true },
+      meta: { perfis: ['terminal', 'admin'], conta: 'terminal' },
       children: [
-        { path: 'fila', component: fila, props: { soDoTerminal: true } },
+        { path: '', name: 'terminal', component: fila, props: { soDoTerminal: true } },
+        { path: 'fila', redirect: '/terminal' },
         { path: 'cotas', component: cotas, props: { modo: 'terminal' } },
         { path: 'pedidos', component: pedidos, props: { soDoTerminal: true } },
       ],

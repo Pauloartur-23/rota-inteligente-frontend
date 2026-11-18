@@ -281,7 +281,7 @@ function aoFicarPronto(m: maplibregl.Map, o: MapboxOverlay) {
       <div class="flex flex-col gap-4 border-b border-borda pb-4">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <h2 class="text-[20px] leading-tight font-bold">{{ titulo }}</h2>
+            <slot name="titulo"><h2 class="text-[20px] leading-tight font-bold">{{ titulo }}</h2></slot>
             <p class="num mt-1 text-[13px] text-tinta-2">{{ filtrados.length }} de {{ fila.length }} lugares na fila · {{ noMapa.length }} caminhões no mapa</p>
           </div>
           <button class="opcao" @click="limpar">Limpar</button>

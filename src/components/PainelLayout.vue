@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// Dashboard claro com navegação lateral (DESIGN.md): usado pelas áreas do Porto e do Terminal.
+// Dashboard claro com navegação lateral (DESIGN.md): usado pela área do Porto. O Terminal usa `semLateral`
+// (as seções viram abas na barra de cima, como as outras contas) e só aproveita o carregamento do painel.
 import { onBeforeUnmount } from 'vue'
 import { usePainel } from '../stores/painel'
 import { useSessao } from '../stores/sessao'
 
-defineProps<{ titulo: string; subtitulo: string; links: { to: string; rotulo: string; icone: string }[]; escolherTerminal?: boolean }>()
+defineProps<{ titulo: string; subtitulo: string; links: { to: string; rotulo: string; icone: string }[]; escolherTerminal?: boolean; semLateral?: boolean }>()
 
 const p = usePainel()
 const sessao = useSessao()
@@ -13,7 +14,7 @@ onBeforeUnmount(p.acompanhar())
 
 <template>
   <div class="flex min-h-0 flex-col lg:flex-row">
-    <aside class="flex shrink-0 flex-col gap-1 border-borda p-4 lg:w-[248px] lg:border-r">
+    <aside v-if="!semLateral" class="flex shrink-0 flex-col gap-1 border-borda p-4 lg:w-[248px] lg:border-r">
       <p class="text-[22px] leading-tight font-bold">{{ titulo }}</p>
       <p class="mb-3 text-[13px] text-tinta-2">{{ subtitulo }}</p>
 
@@ -34,6 +35,7 @@ onBeforeUnmount(p.acompanhar())
       <p v-if="p.erro" class="mt-4 rounded-lg bg-perigo-fundo p-3 text-[13px] text-perigo">Sem conexão com o backend: {{ p.erro }}</p>
     </aside>
     <main class="sem-barra min-h-0 flex-1 overflow-y-auto p-4">
+      <p v-if="semLateral && p.erro" class="mb-4 rounded-lg bg-perigo-fundo p-3 text-[13px] text-perigo">Sem conexão com o backend: {{ p.erro }}</p>
       <RouterView />
     </main>
   </div>
