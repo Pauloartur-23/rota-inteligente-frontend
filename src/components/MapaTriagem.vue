@@ -18,12 +18,12 @@ const props = defineProps<{ triagemId: number }>()
 
 const op = useOperacao()
 const { estado } = storeToRefs(op)
-const movimento = usarMovimento(estado)
+const zoom = ref(11.5)
+const movimento = usarMovimento(estado, zoom)
 
 let mapa: maplibregl.Map | null = null
 let overlay: MapboxOverlay | null = null
 const pronto = ref(false)
-const zoom = ref(11.5)
 
 const triagem = computed(() => estado.value?.triagens.find((t) => t.id === props.triagemId))
 const centro = computed<LngLat>(() => (triagem.value ? [triagem.value.lng, triagem.value.lat] : [-48.745, -26.272]))
@@ -57,6 +57,7 @@ const camadas = computed(() => {
       quadro: movimento.quadro.value,
       zoom: zoom.value,
       onde: movimento.onde,
+      escala: movimento.escala,
       rumo: (c) => movimento.onde(c).rumo ?? c.heading,
       corDaTransportadora: corDe,
     }),
