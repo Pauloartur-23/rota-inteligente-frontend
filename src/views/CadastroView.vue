@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { api } from '../api'
+import SeletorLocal from '../components/SeletorLocal.vue'
 
 // Pedido de cadastro de uma entidade; o porto aprova e o login chega por email.
 type Tipo = 'cliente' | 'transportadora' | 'terminal' | 'triagem'
@@ -14,6 +15,9 @@ const TIPOS: { valor: Tipo; rotulo: string }[] = [
 const tipo = ref<Tipo>('cliente')
 const comuns = reactive({ nome: '', documento: '', email: '', telefone: '' })
 const dados = reactive({ tipoCliente: 'exportador', cidade: '', rntrc: '', endereco: '', capacidadeDescargaPorHora: 10, vagasPatio: 40 })
+// Ponto no mapa: obrigatório (vira o ícone no mapa da operação e a base das rotas)
+const local = ref<{ lat: number; lng: number } | null>(null)
+const enderecoBusca = ref('')
 const erro = ref('')
 const enviado = ref(false)
 const enviando = ref(false)
@@ -28,9 +32,14 @@ const dadosDoTipo = () =>
 
 async function enviar() {
   erro.value = ''
+  if (!local.value) {
+    erro.value = 'Marque a localização no mapa.'
+    return
+  }
   enviando.value = true
   try {
-    await api.post('/auth/cadastro', { tipo: tipo.value, ...comuns, dados: dadosDoTipo() })
+    const endereco = tipo.value === 'terminal' || tipo.value === 'triagem' ? dados.endereco : enderecoBusca.value
+    await api.post('/auth/cadastro', { tipo: tipo.value, ...comuns, ...local.value, endereco: endereco.slice(0, 200), dados: dadosDoTipo() })
     enviado.value = true
   } catch (e) {
     erro.value = (e as Error).message
@@ -79,6 +88,16 @@ async function enviar() {
         <label v-if="tipo === 'terminal'">Capacidade de descarga (caminhões por hora) <input v-model.number="dados.capacidadeDescargaPorHora" type="number" min="1" required /></label>
         <label v-else>Vagas no pátio <input v-model.number="dados.vagasPatio" type="number" min="1" required /></label>
       </template>
+
+      <div>
+        <p>Localização no mapa *</p>
+        <SeletorLocal
+          :key="tipo"
+          v-model="local"
+          :tipo="tipo"
+          @endereco="(t) => ((enderecoBusca = t), !dados.endereco && (dados.endereco = t.slice(0, 200)))"
+        />
+      </div>
 
       <p v-if="erro" role="alert" class="erro">{{ erro }}</p>
       <button :disabled="enviando">{{ enviando ? 'Enviando…' : 'Enviar pedido' }}</button>
