@@ -12,11 +12,12 @@ const sessao = useSessao()
 const rota = useRoute()
 const router = useRouter()
 
-type Modo = 'login' | 'cadastro'
-const modoDaRota = (): Modo => (rota.name === 'cadastro' ? 'cadastro' : 'login')
+type Modo = 'login' | 'cadastro' | 'esqueci'
+const modoDaRota = (): Modo => (rota.name === 'cadastro' ? 'cadastro' : rota.name === 'esqueci' ? 'esqueci' : 'login')
 const modo = ref<Modo>(modoDaRota()) // formulário à mostra: troca quando o painel cobre a tela
 const FRASES = {
   login: { titulo: 'Cada caminhão na hora certa.', texto: 'Sem fila na BR-280: o horário de saída é calculado para chegar ao porto na janela do terminal.' },
+  esqueci: { titulo: 'Acontece com todo mundo.', texto: 'Digite o email da sua conta e mandamos uma senha nova para ele em instantes.' },
   cadastro: { titulo: 'Entre para a operação do porto.', texto: 'Peça o cadastro da sua empresa. O porto confere os dados e o login chega no seu email.' },
 }
 const frase = computed(() => FRASES[modo.value])
@@ -64,7 +65,7 @@ watch(
 )
 
 // ---------- Esqueci a senha (mesmo lado do login: o painel não se move) ----------
-const esqueci = computed(() => rota.name === 'esqueci')
+const esqueci = computed(() => modo.value === 'esqueci')
 const pedido = ref<'' | 'enviando' | 'enviado'>('')
 async function pedirSenha() {
   erro.value = ''
@@ -110,7 +111,7 @@ async function entrar() {
       </div>
     </aside>
 
-    <section v-show="modo === 'login' && esqueci" class="lado direito" aria-labelledby="t-esqueci">
+    <section v-show="esqueci" class="lado esquerdo centro" aria-labelledby="t-esqueci">
       <div v-if="pedido === 'enviado'" class="caixa" role="status">
         <h1 id="t-esqueci">Confira seu email</h1>
         <p class="sub">Se <strong>{{ email }}</strong> tiver acesso, uma senha nova chega em instantes. A senha antiga deixa de valer.</p>
@@ -126,7 +127,7 @@ async function entrar() {
       </form>
     </section>
 
-    <section v-show="modo === 'login' && !esqueci" class="lado direito" aria-labelledby="t-login">
+    <section v-show="modo === 'login'" class="lado direito" aria-labelledby="t-login">
       <form class="caixa" @submit.prevent="entrar">
         <h1 id="t-login">Entrar</h1>
         <p class="sub">Use o email e a senha que chegaram quando o seu acesso foi aprovado.</p>
@@ -212,6 +213,10 @@ async function entrar() {
 }
 .esquerdo {
   grid-column: 1;
+}
+.centro {
+  display: grid;
+  place-items: center;
 }
 .caixa {
   display: grid;
