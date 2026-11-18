@@ -60,6 +60,13 @@ export const useSessao = defineStore('sessao', () => {
     return r.usuario
   }
 
+  /** Versão de teste (MODO_DEMO no backend): entra no perfil sem senha. */
+  async function entrarDemo(perfil: Perfil) {
+    const r = await api.post<{ token: string; usuario: Usuario }>('/demo/entrar', { perfil })
+    guardarToken(r.token)
+    return r.usuario
+  }
+
   async function sair() {
     await api.post('/auth/sair').catch(() => {})
     guardarToken(null)
@@ -77,5 +84,5 @@ export const useSessao = defineStore('sessao', () => {
     usuario.value = await api.patch<Usuario>('/auth/eu', dados)
   }
 
-  return { usuario, carregar, entrar, sair, renomear, atualizarPerfil }
+  return { usuario, carregar, entrar, entrarDemo, sair, renomear, atualizarPerfil }
 })

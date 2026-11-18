@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import NavSuperior from './components/NavSuperior.vue'
+import TrocaPerfilDemo from './components/TrocaPerfilDemo.vue'
 
 const rota = useRoute()
 </script>
@@ -13,4 +14,5 @@ const rota = useRoute()
     <NavSuperior v-if="!rota.meta.semNav" />
     <RouterView class="min-h-0 flex-1" />
   </div>
+  <TrocaPerfilDemo />
 </template>
