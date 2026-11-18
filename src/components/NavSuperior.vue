@@ -14,10 +14,6 @@ import Icone from './Icone.vue'
 const sessao = useSessao()
 sessao.carregar()
 
-const PERFIS = [
-  { rotulo: 'Motorista', icone: 'user' },
-  { rotulo: 'Transportadora', icone: 'truck-side' },
-]
 const ABAS_DA_CONTA: Record<string, { to: string; rotulo: string; icone: string }[]> = {
   triagem: [
     { to: '/triagem', rotulo: 'Triagem', icone: 'list-check' },
@@ -48,6 +44,8 @@ const AREAS = [
   { to: '/terminal', rotulo: 'Terminal', icone: 'warehouse-alt' },
   { to: '/triagem', rotulo: 'Triagem', icone: 'list-check' },
   { to: '/cliente', rotulo: 'Cliente', icone: 'briefcase' },
+  { to: '/motorista', rotulo: 'Motorista', icone: 'user' },
+  { to: '/transportadora', rotulo: 'Transportadora', icone: 'truck-side' },
 ]
 
 const I = {
@@ -175,10 +173,6 @@ onMounted(async () => {
           <Icone :nome="a.icone" />
           {{ a.rotulo }}
         </RouterLink>
-        <span v-for="p in PERFIS" :key="p.rotulo" class="aba text-tinta-3" aria-disabled="true" :title="`${p.rotulo}: em breve`">
-          <Icone :nome="p.icone" />
-          {{ p.rotulo }}
-        </span>
       </template>
       <span ref="traco" class="pointer-events-none absolute bottom-0 left-0 h-[3px] w-0 bg-tinta" aria-hidden="true" />
     </nav>
