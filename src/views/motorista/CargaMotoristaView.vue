@@ -1,17 +1,65 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import * as maplibregl from 'maplibre-gl'
+import QRCode from 'qrcode'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { api } from '../../api'
+import MapaBase from '../../components/MapaBase.vue'
 import PaginaTransp from '../transportadora/PaginaTransp.vue'
 import { useAtualizar } from '../transportadora/atualizar'
 import type { CargaMotorista } from './ViagensMotoristaView.vue'
 
-// Detalhes de uma próxima viagem (carga de um pedido). Rota e horários entram quando o pedido virar cota no porto.
+// Uma viagem do pedido para o motorista: cada volta já calculada (rota, saída, janela no terminal, lugar na fila
+// e código da guarita), com a rota desenhada no mapa.
 const id = useRoute().params.id
 const { dados: c, erro } = useAtualizar(() => api.get<CargaMotorista | null>(`/motorista/cargas/${id}`), null)
-const data = computed(() => (c.value?.data ? new Date(c.value.data).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }) : 'A combinar'))
-const quando = (d: string) => new Date(d).toLocaleString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-const etapas = ['Designado pelo operador', 'Janela no terminal marcada', 'Saída', 'Chegada ao pátio', 'Descarga']
+const volta = ref(0)
+const a = computed(() => c.value?.agenda[volta.value] ?? null)
+const dia = (d: string) => new Date(d).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+const hh = (d: string) => new Date(d).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const horas = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')}`
+const PROVEDOR: Record<string, string> = { tomtom: 'com o trânsito previsto (TomTom)', osrm: 'sem trânsito (OSRM)', demo: 'rota de demonstração' }
+
+const etapas = computed(() => [
+  { t: 'Designado pelo operador', feito: true },
+  { t: 'Rota e janela calculadas', feito: !!c.value?.agenda.length },
+  { t: 'Saída', feito: false },
+  { t: 'Chegada ao pátio de triagem', feito: false },
+  { t: 'Descarga no terminal', feito: false },
+])
+
+// QR do código da guarita da volta escolhida
+const qr = ref('')
+watch(
+  () => a.value?.codigoAcesso,
+  async (codigo) => {
+    qr.value = codigo ? await QRCode.toDataURL(codigo, { margin: 1, width: 240, color: { dark: '#000000', light: '#ffffff' } }) : ''
+  },
+  { immediate: true },
+)
+
+// Mapa: a linha da rota é uma camada do próprio mapa (fica exatamente em cima da rua)
+let mapa: maplibregl.Map | null = null
+const pronto = ref(false)
+function aoFicarPronto(m: maplibregl.Map) {
+  mapa = m
+  pronto.value = true
+}
+watch([pronto, () => a.value?.id], () => {
+  const pts = a.value?.rota
+  if (!mapa || !pts?.length) return
+  const linha = pts.map(([lat, lng]) => [lng, lat] as [number, number])
+  const dados = { type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: linha } }
+  const fonte = mapa.getSource('rota') as maplibregl.GeoJSONSource | undefined
+  if (fonte) fonte.setData(dados)
+  else {
+    mapa.addSource('rota', { type: 'geojson', data: dados })
+    mapa.addLayer({ id: 'rota-borda', type: 'line', source: 'rota', paint: { 'line-color': '#ffffff', 'line-width': 9 }, layout: { 'line-cap': 'round', 'line-join': 'round' } })
+    mapa.addLayer({ id: 'rota', type: 'line', source: 'rota', paint: { 'line-color': '#000000', 'line-width': 5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } })
+  }
+  const b = linha.reduce((bb, p) => bb.extend(p), new maplibregl.LngLatBounds(linha[0], linha[0]))
+  mapa.fitBounds(b, { padding: 40, pitch: 0, bearing: 0, duration: 600 })
+})
 </script>
 
 <template>
@@ -21,26 +69,60 @@ const etapas = ['Designado pelo operador', 'Janela no terminal marcada', 'Saída
 
     <template v-if="c">
       <section class="hero">
-        <p class="rotulo">{{ data }}</p>
-        <h2>{{ c.toneladas }} t de {{ c.pedido.produto.toLowerCase() }}{{ c.voltas > 1 ? ` × ${c.voltas} voltas` : '' }}</h2>
-        <p>{{ c.pedido.tipoOperacao === 'exportacao' ? 'Exportação' : 'Importação' }} para {{ c.pedido.cliente }}<template v-if="c.pedido.navio"> · navio {{ c.pedido.navio }}</template></p>
+        <p class="rotulo">{{ a ? dia(a.saidaSugerida) : 'Dia a combinar' }}</p>
+        <h2 v-if="a">Saia às <span class="tp-num">{{ hh(a.saidaSugerida) }}</span></h2>
+        <h2 v-else>Rota ainda não calculada</h2>
+        <p>
+          {{ c.toneladas }} t de {{ c.pedido.produto.toLowerCase() }}{{ c.voltas > 1 ? ` · ${c.voltas} voltas` : '' }} · {{ c.pedido.tipoOperacao === 'exportacao' ? 'exportação' : 'importação' }} para
+          {{ c.pedido.cliente }}
+        </p>
       </section>
 
-      <div class="tp-grade g2">
-        <section class="tp-cartao" aria-labelledby="t-voltas">
-          <h2 id="t-voltas">Seus horários</h2>
-          <ol v-if="c.horarios.length" class="voltas">
-            <li v-for="(h, k) in c.horarios" :key="h"><span class="tp-num">{{ k + 1 }}ª volta</span><strong class="tp-num">{{ quando(h) }}</strong></li>
-          </ol>
-          <p v-else class="tp-nota">O operador ainda não marcou o dia e a hora.</p>
-          <p v-if="c.voltas > 1 && c.pedido.horasPorVolta" class="tp-nota">Cada volta leva cerca de {{ c.pedido.horasPorVolta }} h (ida, descarga e volta).</p>
-        </section>
-        <section class="tp-cartao fila" aria-labelledby="t-fila">
-          <h2 id="t-fila">Lugar na fila</h2>
-          <p class="grande tp-num">{{ c.fila.posicao }}º</p>
-          <p class="tp-nota">de {{ c.fila.total }} caminhões deste pedido, pela ordem de saída. A posição na fila do terminal entra aqui quando o porto calcular.</p>
-        </section>
+      <div v-if="c.agenda.length > 1" class="tp-chips" role="tablist" aria-label="Voltas">
+        <button v-for="(x, k) in c.agenda" :key="x.id" type="button" role="tab" class="tp-chip" :aria-selected="volta === k" :aria-pressed="volta === k" @click="volta = k">
+          {{ x.volta }}ª volta · {{ hh(x.saidaSugerida) }}
+        </button>
       </div>
+
+      <p v-if="!c.agenda.length" class="tp-vazio">
+        A rota, a janela no terminal e o lugar na fila aparecem aqui quando o operador puser a placa do caminhão e o seu nome nesta viagem.
+      </p>
+
+      <template v-if="a">
+        <div class="tp-grade g3">
+          <section class="tp-cartao" aria-labelledby="t-horario">
+            <h2 id="t-horario">Horários da {{ a.volta }}ª volta</h2>
+            <dl class="tp-dados">
+              <div><dt>Saída</dt><dd class="tp-num"><strong>{{ hh(a.saidaSugerida) }}</strong></dd></div>
+              <div><dt>Chegada ao pátio</dt><dd class="tp-num">{{ hh(a.chegadaPrevista) }}</dd></div>
+              <div><dt>Janela no terminal</dt><dd class="tp-num">{{ hh(a.janelaInicio) }}–{{ hh(a.janelaFim) }}</dd></div>
+              <div><dt>Distância</dt><dd class="tp-num">{{ Math.round(a.distanciaKm) }} km · {{ horas(a.tempoMin) }}</dd></div>
+            </dl>
+            <p class="tp-nota">Tempo calculado {{ PROVEDOR[a.provedor] ?? a.provedor }}, já com 15 min de folga na saída.</p>
+          </section>
+
+          <section class="tp-cartao fila" aria-labelledby="t-fila">
+            <h2 id="t-fila">Lugar na fila</h2>
+            <p class="grande tp-num">{{ a.fila.posicao }}º</p>
+            <p class="tp-nota">
+              de {{ a.fila.total }} caminhões que chegam ao {{ c.pedido.terminal ?? 'terminal' }} em {{ new Date(a.chegadaPrevista).toLocaleDateString('pt-BR') }}. Sua chegada está marcada para as
+              <strong>{{ hh(a.chegadaPrevista) }}</strong>.
+            </p>
+          </section>
+
+          <section class="tp-cartao guarita" aria-labelledby="t-guarita">
+            <h2 id="t-guarita">Código da guarita</h2>
+            <img v-if="qr" :src="qr" :alt="`QR code do código ${a.codigoAcesso}`" width="160" height="160" />
+            <p class="codigo tp-mono">{{ a.codigoAcesso }}</p>
+            <p class="tp-nota">Mostre na entrada do pátio. Vale só para a {{ a.volta }}ª volta, caminhão {{ c.placa }}.</p>
+          </section>
+        </div>
+
+        <section class="tp-secao" aria-labelledby="t-mapa">
+          <h2 id="t-mapa">Rota até o pátio de triagem</h2>
+          <div class="mapa"><MapaBase :centro="[-48.9, -26.3]" :zoom="8" @pronto="aoFicarPronto" /></div>
+        </section>
+      </template>
 
       <div class="tp-grade g2">
         <section class="tp-cartao" aria-labelledby="t-dados">
@@ -51,16 +133,15 @@ const etapas = ['Designado pelo operador', 'Janela no terminal marcada', 'Saída
             <div><dt>Pedido</dt><dd class="tp-mono">{{ c.pedido.codigo }}</dd></div>
             <div><dt>Cliente</dt><dd>{{ c.pedido.cliente }}</dd></div>
             <div><dt>Origem</dt><dd>{{ c.pedido.origem }}</dd></div>
-            <div><dt>Carga</dt><dd class="tp-num">{{ c.toneladas }} t de {{ c.pedido.produto.toLowerCase() }}</dd></div>
+            <div><dt>Navio</dt><dd>{{ c.pedido.navio ?? '—' }}</dd></div>
             <div><dt>Prazo do pedido</dt><dd class="tp-num">{{ c.pedido.prazo ? new Date(c.pedido.prazo).toLocaleDateString('pt-BR') : '—' }}</dd></div>
           </dl>
         </section>
         <section class="tp-cartao" aria-labelledby="t-etapas">
           <h2 id="t-etapas">Etapas</h2>
           <ol class="linha-tempo">
-            <li v-for="(e, i) in etapas" :key="e" :class="{ feito: i === 0 }">{{ e }}</li>
+            <li v-for="e in etapas" :key="e.t" :class="{ feito: e.feito }">{{ e.t }}</li>
           </ol>
-          <p class="tp-nota">O horário de saída, a janela no terminal e o código da guarita aparecem aqui quando o porto marcar a janela desta carga.</p>
         </section>
       </div>
     </template>
@@ -78,7 +159,7 @@ const etapas = ['Designado pelo operador', 'Janela no terminal marcada', 'Saída
 }
 .hero h2 {
   margin: 0;
-  font-size: 30px;
+  font-size: 34px;
   line-height: 1.15;
 }
 .hero p {
@@ -119,25 +200,29 @@ const etapas = ['Designado pelo operador', 'Janela no terminal marcada', 'Saída
   background: var(--color-tinta);
   box-shadow: none;
 }
-.voltas {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.voltas li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--color-fundo-2);
-}
 .fila .grande {
   margin: 0;
   font-size: 44px;
   font-weight: 700;
   line-height: 1;
+}
+.guarita {
+  justify-items: center;
+  text-align: center;
+}
+.guarita h2 {
+  justify-self: stretch;
+  text-align: left;
+}
+.codigo {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.mapa {
+  height: 360px;
+  overflow: hidden;
+  border-radius: 16px;
 }
 </style>

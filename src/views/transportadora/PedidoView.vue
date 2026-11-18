@@ -112,11 +112,22 @@ watch(
   },
   { immediate: true },
 )
-const porPlaca = (c: Carga) => fazer(() => api.patch(`/transportadora/pedidos/${id}/cargas/${c.id}`, { placa: placas[c.id] }), `Caminhão ${placas[c.id]?.toUpperCase()} no lugar ${p.value?.cargas?.indexOf(c)! + 1}.`)
-const porMotorista = (c: Carga) => {
-  const m = dados.value.motoristas.find((x) => x.id === motoristas[c.id])
-  return fazer(() => api.patch(`/transportadora/pedidos/${id}/cargas/${c.id}`, { motoristaId: motoristas[c.id] ?? null }), m ? `${m.nome} vai no caminhão ${c.placa || 'sem placa'}.` : 'Motorista retirado.')
+// com placa e motorista o servidor já calcula a rota, a janela e a fila de cada volta
+type Agendou = { agendadas?: number; aviso?: string }
+const texto = (r: Agendou, base: string) =>
+  r.aviso ? `${base} Não deu para calcular a rota: ${r.aviso}` : r.agendadas ? `${base} Rota, janela e fila calculadas para ${r.agendadas} ${r.agendadas > 1 ? 'voltas' : 'volta'}.` : `${base} A rota é calculada quando o caminhão tiver placa e motorista.`
+let ultima: Agendou = {}
+const patch = async (c: Carga, corpo: object) => (ultima = await api.patch<Agendou>(`/transportadora/pedidos/${id}/cargas/${c.id}`, corpo))
+async function porPlaca(c: Carga) {
+  const ok = await fazer(() => patch(c, { placa: placas[c.id] }), '')
+  if (ok) msg.value = texto(ultima, `Caminhão ${placas[c.id]?.toUpperCase()} posto.`)
 }
+async function porMotorista(c: Carga) {
+  const m = dados.value.motoristas.find((x) => x.id === motoristas[c.id])
+  const ok = await fazer(() => patch(c, { motoristaId: motoristas[c.id] ?? null }), '')
+  if (ok) msg.value = m ? texto(ultima, `${m.nome} vai no caminhão ${c.placa || 'sem placa'}.`) : 'Motorista retirado: a rota deste caminhão foi desfeita.'
+}
+const saidaDe = (c: Carga) => c.agendamentos?.[0]
 async function tirar(c: Carga) {
   if (!confirm(`Tirar o caminhão ${c.placa || 'sem placa'} (${c.toneladas} t × ${c.voltas}) deste pedido?`)) return
   await fazer(() => api.del(`/transportadora/pedidos/${id}/cargas/${c.id}`), `Caminhão ${c.placa || 'sem placa'} retirado.`)
@@ -192,7 +203,7 @@ const quando = (d: string | null) => (d ? new Date(d).toLocaleString('pt-BR', { 
         </div>
         <div v-else class="tp-tabela">
           <table>
-            <thead><tr><th>Fila</th><th>Placa</th><th>Motorista</th><th>Por viagem</th><th>Voltas</th><th>1ª saída</th><th><span class="sr-only">Ações</span></th></tr></thead>
+            <thead><tr><th>Ordem</th><th>Placa</th><th>Motorista</th><th>Por viagem</th><th>Voltas</th><th>1ª volta</th><th>Fila no terminal</th><th><span class="sr-only">Ações</span></th></tr></thead>
             <tbody>
               <tr v-for="(c, i) in p.cargas" :key="c.id">
                 <td class="tp-num">{{ i + 1 }}º</td>
@@ -215,7 +226,14 @@ const quando = (d: string | null) => (d ? new Date(d).toLocaleString('pt-BR', { 
                 </td>
                 <td class="tp-num">{{ c.toneladas.toLocaleString('pt-BR') }} t</td>
                 <td class="tp-num">{{ c.voltas }}</td>
-                <td class="tp-num">{{ quando(c.data) }}</td>
+                <td class="tp-num">
+                  <template v-if="saidaDe(c)">sai {{ quando(saidaDe(c)!.saidaSugerida) }}<br /><small class="tp-fraco">chega {{ quando(saidaDe(c)!.chegadaPrevista).slice(-5) }} · {{ Math.round(saidaDe(c)!.distanciaKm) }} km</small></template>
+                  <template v-else>{{ quando(c.data) }}<br /><small class="tp-fraco">planejada</small></template>
+                </td>
+                <td class="tp-num">
+                  <template v-if="c.agendamentos?.length">{{ c.agendamentos.map((x) => `${x.fila.posicao}º`).join(' · ') }}<br /><small class="tp-fraco">de {{ c.agendamentos[0].fila.total }} no dia</small></template>
+                  <span v-else class="tp-fraco">—</span>
+                </td>
                 <td class="direita"><button v-if="gere" type="button" class="tp-botao-linha peq" :aria-label="`Tirar o caminhão ${i + 1}`" @click="tirar(c)">Tirar</button></td>
               </tr>
             </tbody>
